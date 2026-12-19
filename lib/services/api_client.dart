@@ -4,10 +4,17 @@ import '../models/expense.dart';
 
 /// HTTP client connecting the Flutter app to the Node.js / Render backend.
 class ApiClient {
+  static const String defaultBaseUrl =
+      'https://expense-split-backend-3h5w.onrender.com';
+
   ApiClient({http.Client? client, String? baseUrl})
       : _client = client ?? http.Client(),
         _baseUrl = _normalizeUrl(
-          baseUrl ?? const String.fromEnvironment('API_BASE_URL'),
+          baseUrl ??
+              const String.fromEnvironment(
+                'API_BASE_URL',
+                defaultValue: defaultBaseUrl,
+              ),
         );
 
   final http.Client _client;

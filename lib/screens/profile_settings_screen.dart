@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../services/api_client.dart';
 import '../services/upi_capture_service.dart';
 import '../state/app_state.dart';
 import '../theme/veloce_theme.dart';
@@ -87,7 +88,7 @@ class ProfileSettingsScreen extends StatelessWidget {
   Future<void> _configureBackendUrl(BuildContext context) async {
     final controller = TextEditingController(
       text: appState.backendUrl.isEmpty
-          ? 'https://expense-split-backend.onrender.com'
+          ? ApiClient.defaultBaseUrl
           : appState.backendUrl,
     );
     final url = await showDialog<String>(

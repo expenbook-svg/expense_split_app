@@ -1,0 +1,220 @@
+import pg from 'pg';
+
+const { Pool } = pg;
+
+export class PgStore {
+  constructor(connectionString) {
+    this.pool = new Pool({
+      connectionString,
+      ssl: { rejectUnauthorized: false },
+    });
+  }
+
+  async init() {
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS profiles (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        monthly_cap DOUBLE PRECISION NOT NULL DEFAULT 2400,
+        currency_symbol TEXT NOT NULL DEFAULT '$'
+      );
+
+      CREATE TABLE IF NOT EXISTS expenses (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        amount DOUBLE PRECISION NOT NULL,
+        category TEXT NOT NULL,
+        date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        note TEXT NOT NULL DEFAULT '',
+        split_friend_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+        paid_by_me BOOLEAN NOT NULL DEFAULT TRUE
+      );
+
+      CREATE TABLE IF NOT EXISTS friends (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        initials TEXT NOT NULL,
+        net_balance DOUBLE PRECISION NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS split_groups (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        member_count INTEGER NOT NULL DEFAULT 3,
+        settled_count INTEGER NOT NULL DEFAULT 0,
+        net_balance DOUBLE PRECISION NOT NULL DEFAULT 0
+      );
+    `);
+
+    const { rows: profileRows } = await this.pool.query('SELECT id FROM profiles LIMIT 1');
+    if (profileRows.length === 0) {
+      await this.pool.query(
+        `INSERT INTO profiles (id, name, email, monthly_cap, currency_symbol)
+         VALUES ('default', 'Maya Chen', 'maya.chen@veloce.app', 2400, '$')`,
+      );
+    }
+
+    const { rows: friendRows } = await this.pool.query('SELECT id FROM friends LIMIT 1');
+    if (friendRows.length === 0) {
+      await this.pool.query(
+        `INSERT INTO friends (id, name, initials, net_balance) VALUES
+         ('f-liam', 'Liam', 'LM', 142.0),
+         ('f-zoe', 'Zoe', 'ZK', -64.0),
+         ('f-noah', 'Noah', 'NK', 106.5)`,
+      );
+    }
+
+    const { rows: groupRows } = await this.pool.query('SELECT id FROM split_groups LIMIT 1');
+    if (groupRows.length === 0) {
+      await this.pool.query(
+        `INSERT INTO split_groups (id, name, member_count, settled_count, net_balance) VALUES
+         ('g-trip', 'Weekend Trip', 4, 3, 142.0),
+         ('g-flat', 'Shared Flat', 3, 1, -64.0)`,
+      );
+    }
+
+    const { rows: expRows } = await this.pool.query('SELECT id FROM expenses LIMIT 1');
+    if (expRows.length === 0) {
+      const now = Date.now();
+      await this.pool.query(
+        `INSERT INTO expenses (id, title, amount, category, date, note, split_friend_ids, paid_by_me) VALUES
+         ('exp-1', 'Blue Bottle Coffee', 7.45, 'food', $1, 'Morning oat latte', '[]'::jsonb, true),
+         ('exp-2', 'Trader Joe''s Market', 64.20, 'groceries', $2, 'Weekly groceries', '[]'::jsonb, true),
+         ('exp-3', 'SoHo Bistro Dinner', 128.40, 'dining', $3, 'Split 3 ways with Liam & Noah', '["f-liam","f-noah"]'::jsonb, true),
+         ('exp-4', 'Uber City Ride', 22.80, 'travel', $4, '', '[]'::jsonb, true)`,
+        [
+          new Date(now - 2 * 3600 * 1000).toISOString(),
+          new Date(now - 24 * 3600 * 1000).toISOString(),
+          new Date(now - 29 * 3600 * 1000).toISOString(),
+          new Date(now - 48 * 3600 * 1000).toISOString(),
+        ],
+      );
+    }
+  }
+
+  async getState() {
+    const [pRes, eRes, fRes, gRes] = await Promise.all([
+      this.pool.query('SELECT name, email, monthly_cap, currency_symbol FROM profiles WHERE id = $1', ['default']),
+      this.pool.query('SELECT id, title, amount, category, date, note, split_friend_ids, paid_by_me FROM expenses ORDER BY date DESC'),
+      this.pool.query('SELECT id, name, initials, net_balance FROM friends ORDER BY name ASC'),
+      this.pool.query('SELECT id, name, member_count, settled_count, net_balance FROM split_groups ORDER BY name ASC'),
+    ]);
+
+    const p = pRes.rows[0] || {
+      name: 'Maya Chen',
+      email: 'maya.chen@veloce.app',
+      monthly_cap: 2400,
+      currency_symbol: '$',
+    };
+
+    return {
+      profile: {
+        name: p.name,
+        email: p.email,
+        monthlyCap: Number(p.monthly_cap),
+        currencySymbol: p.currency_symbol,
+      },
+      expenses: eRes.rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        amount: Number(r.amount),
+        category: r.category,
+        date: new Date(r.date).toISOString(),
+        note: r.note,
+        splitFriendIds: Array.isArray(r.split_friend_ids) ? r.split_friend_ids : [],
+        paidByMe: Boolean(r.paid_by_me),
+      })),
+      friends: fRes.rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        initials: r.initials,
+        netBalance: Number(r.net_balance),
+      })),
+      groups: gRes.rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        memberCount: Number(r.member_count),
+        settledCount: Number(r.settled_count),
+        netBalance: Number(r.net_balance),
+      })),
+    };
+  }
+
+  async updateProfile({ name, email, monthlyCap, currencySymbol }) {
+    const state = await this.getState();
+    const updated = {
+      name: name ?? state.profile.name,
+      email: email ?? state.profile.email,
+      monthlyCap: monthlyCap ?? state.profile.monthlyCap,
+      currencySymbol: currencySymbol ?? state.profile.currencySymbol,
+    };
+    await this.pool.query(
+      `UPDATE profiles SET name = $1, email = $2, monthly_cap = $3, currency_symbol = $4 WHERE id = 'default'`,
+      [updated.name, updated.email, updated.monthlyCap, updated.currencySymbol],
+    );
+    return updated;
+  }
+
+  async addExpense({ title, amount, category, note, splitFriendIds, paidByMe }) {
+    const id = `exp-${Date.now()}`;
+    const date = new Date().toISOString();
+    await this.pool.query(
+      `INSERT INTO expenses (id, title, amount, category, date, note, split_friend_ids, paid_by_me)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
+      [id, title, amount, category, date, note, JSON.stringify(splitFriendIds), paidByMe],
+    );
+
+    if (splitFriendIds.length > 0) {
+      const share = amount / (splitFriendIds.length + 1);
+      const delta = paidByMe ? share : -share;
+      await this.pool.query(
+        `UPDATE friends SET net_balance = ROUND((net_balance + $1)::numeric, 2) WHERE id = ANY($2::text[])`,
+        [delta, splitFriendIds],
+      );
+    }
+
+    const state = await this.getState();
+    const expense = state.expenses.find((e) => e.id === id);
+    return { expense, friends: state.friends };
+  }
+
+  async deleteExpense(id) {
+    const res = await this.pool.query('DELETE FROM expenses WHERE id = $1', [id]);
+    return res.rowCount > 0;
+  }
+
+  async addFriend({ name, initials }) {
+    const id = `f-${Date.now()}`;
+    await this.pool.query(
+      `INSERT INTO friends (id, name, initials, net_balance) VALUES ($1, $2, $3, 0)`,
+      [id, name, initials],
+    );
+    return { id, name, initials, netBalance: 0 };
+  }
+
+  async settleFriend(id) {
+    const res = await this.pool.query(
+      `UPDATE friends SET net_balance = 0 WHERE id = $1 RETURNING id, name, initials, net_balance`,
+      [id],
+    );
+    if (res.rowCount === 0) return null;
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      name: r.name,
+      initials: r.initials,
+      netBalance: Number(r.net_balance),
+    };
+  }
+
+  async addGroup({ name, memberCount }) {
+    const id = `g-${Date.now()}`;
+    await this.pool.query(
+      `INSERT INTO split_groups (id, name, member_count, settled_count, net_balance)
+       VALUES ($1, $2, $3, 0, 0)`,
+      [id, name, memberCount],
+    );
+    return { id, name, memberCount, settledCount: 0, netBalance: 0 };
+  }
+}

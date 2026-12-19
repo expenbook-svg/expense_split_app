@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
+import { PgStore } from './pg_store.js';
 import { readDb, writeDb } from './store.js';
 
 const app = express();
@@ -9,20 +10,40 @@ const PORT = Number(process.env.PORT || 3000);
 app.use(cors());
 app.use(express.json());
 
-// Render health check endpoint
+let pgStore = null;
+if (process.env.DATABASE_URL) {
+  pgStore = new PgStore(process.env.DATABASE_URL);
+  await pgStore.init();
+  console.log('Connected to Supabase PostgreSQL');
+} else {
+  console.log('DATABASE_URL not set; using local JSON store');
+}
+
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, service: 'expense-split-backend', timestamp: new Date().toISOString() });
+  res.json({
+    ok: true,
+    service: 'expense-split-backend',
+    storage: pgStore ? 'postgres' : 'json',
+    timestamp: new Date().toISOString(),
+  });
 });
 
-app.get('/api/state', (_req, res) => {
-  const db = readDb();
-  res.json(db);
+app.get('/api/state', async (_req, res) => {
+  const state = pgStore ? await pgStore.getState() : readDb();
+  res.json(state);
 });
 
-app.post('/api/auth/signup', (req, res) => {
+app.post('/api/auth/signup', async (req, res) => {
   const { name, email } = req.body ?? {};
   if (!email) {
     return res.status(400).json({ error: 'Email is required' });
+  }
+  if (pgStore) {
+    const profile = await pgStore.updateProfile({
+      name: name ? String(name).trim() : undefined,
+      email: String(email).trim(),
+    });
+    return res.status(201).json({ profile });
   }
   const db = readDb();
   db.profile = {
@@ -34,10 +55,14 @@ app.post('/api/auth/signup', (req, res) => {
   return res.status(201).json({ profile: db.profile });
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const { email } = req.body ?? {};
   if (!email) {
     return res.status(400).json({ error: 'Email is required' });
+  }
+  if (pgStore) {
+    const profile = await pgStore.updateProfile({ email: String(email).trim() });
+    return res.json({ profile });
   }
   const db = readDb();
   db.profile.email = String(email).trim();
@@ -45,28 +70,35 @@ app.post('/api/auth/login', (req, res) => {
   return res.json({ profile: db.profile });
 });
 
-app.patch('/api/profile', (req, res) => {
+app.patch('/api/profile', async (req, res) => {
   const { monthlyCap, currencySymbol, name } = req.body ?? {};
-  const db = readDb();
-  if (typeof monthlyCap === 'number' && monthlyCap > 0) {
-    db.profile.monthlyCap = monthlyCap;
+  if (pgStore) {
+    const profile = await pgStore.updateProfile({
+      monthlyCap: typeof monthlyCap === 'number' && monthlyCap > 0 ? monthlyCap : undefined,
+      currencySymbol:
+        typeof currencySymbol === 'string' && currencySymbol.trim()
+          ? currencySymbol.trim()
+          : undefined,
+      name: typeof name === 'string' && name.trim() ? name.trim() : undefined,
+    });
+    return res.json({ profile });
   }
+  const db = readDb();
+  if (typeof monthlyCap === 'number' && monthlyCap > 0) db.profile.monthlyCap = monthlyCap;
   if (typeof currencySymbol === 'string' && currencySymbol.trim()) {
     db.profile.currencySymbol = currencySymbol.trim();
   }
-  if (typeof name === 'string' && name.trim()) {
-    db.profile.name = name.trim();
-  }
+  if (typeof name === 'string' && name.trim()) db.profile.name = name.trim();
   writeDb(db);
-  res.json({ profile: db.profile });
+  return res.json({ profile: db.profile });
 });
 
-app.get('/api/expenses', (_req, res) => {
-  const db = readDb();
-  res.json({ expenses: db.expenses });
+app.get('/api/expenses', async (_req, res) => {
+  const state = pgStore ? await pgStore.getState() : readDb();
+  res.json({ expenses: state.expenses });
 });
 
-app.post('/api/expenses', (req, res) => {
+app.post('/api/expenses', async (req, res) => {
   const { title, amount, category = 'other', note = '', splitFriendIds = [], paidByMe = true } =
     req.body ?? {};
 
@@ -75,11 +107,25 @@ app.post('/api/expenses', (req, res) => {
     return res.status(400).json({ error: 'Valid positive amount is required' });
   }
 
-  const db = readDb();
   const friendIds = Array.isArray(splitFriendIds) ? splitFriendIds.map(String) : [];
+  const cleanTitle = (title && String(title).trim()) || String(category);
+
+  if (pgStore) {
+    const created = await pgStore.addExpense({
+      title: cleanTitle,
+      amount: numericAmount,
+      category: String(category),
+      note: String(note || ''),
+      splitFriendIds: friendIds,
+      paidByMe: Boolean(paidByMe),
+    });
+    return res.status(201).json(created);
+  }
+
+  const db = readDb();
   const expense = {
     id: `exp-${Date.now()}`,
-    title: (title && String(title).trim()) || String(category),
+    title: cleanTitle,
     amount: numericAmount,
     category: String(category),
     date: new Date().toISOString(),
@@ -87,9 +133,7 @@ app.post('/api/expenses', (req, res) => {
     splitFriendIds: friendIds,
     paidByMe: Boolean(paidByMe),
   };
-
   db.expenses.unshift(expense);
-
   if (friendIds.length > 0) {
     const share = numericAmount / (friendIds.length + 1);
     db.friends = db.friends.map((friend) => {
@@ -98,71 +142,71 @@ app.post('/api/expenses', (req, res) => {
       return { ...friend, netBalance: Number((friend.netBalance + delta).toFixed(2)) };
     });
   }
-
   writeDb(db);
   return res.status(201).json({ expense, friends: db.friends });
 });
 
-app.delete('/api/expenses/:id', (req, res) => {
+app.delete('/api/expenses/:id', async (req, res) => {
+  if (pgStore) {
+    const deleted = await pgStore.deleteExpense(req.params.id);
+    if (!deleted) return res.status(404).json({ error: 'Expense not found' });
+    return res.json({ ok: true });
+  }
   const db = readDb();
   const before = db.expenses.length;
   db.expenses = db.expenses.filter((e) => e.id !== req.params.id);
-  if (db.expenses.length === before) {
-    return res.status(404).json({ error: 'Expense not found' });
-  }
+  if (db.expenses.length === before) return res.status(404).json({ error: 'Expense not found' });
   writeDb(db);
   return res.json({ ok: true });
 });
 
-app.post('/api/splits/friends', (req, res) => {
+app.post('/api/splits/friends', async (req, res) => {
   const { name } = req.body ?? {};
   const trimmed = String(name || '').trim();
-  if (!trimmed) {
-    return res.status(400).json({ error: 'Friend name is required' });
-  }
+  if (!trimmed) return res.status(400).json({ error: 'Friend name is required' });
   const parts = trimmed.split(/\s+/);
   const initials =
     parts.length >= 2
       ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
       : trimmed.slice(0, 2).toUpperCase();
 
+  if (pgStore) {
+    const friend = await pgStore.addFriend({ name: trimmed, initials });
+    return res.status(201).json({ friend });
+  }
   const db = readDb();
-  const friend = {
-    id: `f-${Date.now()}`,
-    name: trimmed,
-    initials,
-    netBalance: 0,
-  };
+  const friend = { id: `f-${Date.now()}`, name: trimmed, initials, netBalance: 0 };
   db.friends.push(friend);
   writeDb(db);
   return res.status(201).json({ friend });
 });
 
-app.post('/api/splits/friends/:id/settle', (req, res) => {
+app.post('/api/splits/friends/:id/settle', async (req, res) => {
+  if (pgStore) {
+    const friend = await pgStore.settleFriend(req.params.id);
+    if (!friend) return res.status(404).json({ error: 'Friend not found' });
+    return res.json({ friend });
+  }
   const db = readDb();
   const idx = db.friends.findIndex((f) => f.id === req.params.id);
-  if (idx === -1) {
-    return res.status(404).json({ error: 'Friend not found' });
-  }
+  if (idx === -1) return res.status(404).json({ error: 'Friend not found' });
   db.friends[idx].netBalance = 0;
   writeDb(db);
   return res.json({ friend: db.friends[idx] });
 });
 
-app.post('/api/splits/groups', (req, res) => {
+app.post('/api/splits/groups', async (req, res) => {
   const { name, memberCount = 3 } = req.body ?? {};
   const trimmed = String(name || '').trim();
-  if (!trimmed) {
-    return res.status(400).json({ error: 'Group name is required' });
+  if (!trimmed) return res.status(400).json({ error: 'Group name is required' });
+  const count = Math.max(2, Math.min(20, Number(memberCount) || 3));
+
+  if (pgStore) {
+    const group = await pgStore.addGroup({ name: trimmed, memberCount: count });
+    return res.status(201).json({ group });
   }
   const db = readDb();
-  const group = {
-    id: `g-${Date.now()}`,
-    name: trimmed,
-    memberCount: Math.max(2, Math.min(20, Number(memberCount) || 3)),
-    settledCount: 0,
-    netBalance: 0,
-  };
+  const group = { id: `g-${Date.now()}`, name: trimmed, memberCount: count, settledCount: 0, netBalance: 0 };
   db.groups.push(group);
   writeDb(db);
   return res.status(201).json({ group });
@@ -174,7 +218,7 @@ app.post('/api/ai/coach', async (req, res) => {
     return res.status(400).json({ error: 'Prompt is required' });
   }
 
-  const db = readDb();
+  const db = pgStore ? await pgStore.getState() : readDb();
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     const spent = db.expenses.reduce((sum, e) => sum + e.amount, 0);

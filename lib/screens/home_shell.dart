@@ -46,7 +46,13 @@ class _HomeShellState extends State<HomeShell> {
         initialReceiptPath: event.receiptImagePath,
       );
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybePromptUpiAccess());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybePromptUpiAccess();
+      if (!widget.appState.backendConnected &&
+          widget.appState.backendUrl.isNotEmpty) {
+        widget.appState.connectBackend(widget.appState.backendUrl);
+      }
+    });
   }
 
   void _handleShortcutAction(String action) {
