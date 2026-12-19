@@ -1,0 +1,194 @@
+package com.example.expense_split_app
+
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.text.TextUtils
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
+
+class MainActivity : FlutterActivity() {
+    private val methodChannelName = "com.example.expense_split_app/native_bridge"
+    private val eventChannelName = "com.example.expense_split_app/upi_events"
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var eventSink: EventChannel.EventSink? = null
+    private var pendingInitialShare: Map<String, String>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        pendingInitialShare = extractShareIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val shared = extractShareIntent(intent) ?: return
+        val sink = eventSink
+        if (sink != null) {
+            mainHandler.post { sink.success(shared) }
+        } else {
+            pendingInitialShare = shared
+        }
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, methodChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isNotificationAccessEnabled" -> {
+                        result.success(isNotificationServiceEnabled())
+                    }
+                    "openNotificationAccessSettings" -> {
+                        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                        result.success(true)
+                    }
+                    "consumePendingPayments" -> {
+                        result.success(UpiNotificationListenerService.drainPending(applicationContext))
+                    }
+                    "consumeInitialShare" -> {
+                        val data = pendingInitialShare
+                        pendingInitialShare = null
+                        result.success(data)
+                    }
+                    "canDrawOverlays" -> {
+                        result.success(Settings.canDrawOverlays(this))
+                    }
+                    "openOverlaySettings" -> {
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName"),
+                        )
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                        result.success(true)
+                    }
+                    "isFloatingBubbleRunning" -> {
+                        result.success(FloatingShortcutService.isRunning)
+                    }
+                    "startFloatingBubble" -> {
+                        if (!Settings.canDrawOverlays(this)) {
+                            result.success(false)
+                        } else {
+                            val svcIntent = Intent(this, FloatingShortcutService::class.java)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                startForegroundService(svcIntent)
+                            } else {
+                                startService(svcIntent)
+                            }
+                            result.success(true)
+                        }
+                    }
+                    "stopFloatingBubble" -> {
+                        stopService(Intent(this, FloatingShortcutService::class.java))
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, eventChannelName)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    eventSink = events
+                    UpiNotificationListenerService.onPaymentNotification = { payload ->
+                        mainHandler.post {
+                            eventSink?.success(payload)
+                        }
+                    }
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    eventSink = null
+                    UpiNotificationListenerService.onPaymentNotification = null
+                }
+            })
+    }
+
+    private fun isNotificationServiceEnabled(): Boolean {
+        val pkgName = packageName
+        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+        if (!TextUtils.isEmpty(flat)) {
+            val names = flat.split(":")
+            for (name in names) {
+                val cn = ComponentName.unflattenFromString(name)
+                if (cn != null && TextUtils.equals(pkgName, cn.packageName)) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun extractShareIntent(intent: Intent?): Map<String, String>? {
+        if (intent == null) return null
+
+        when (intent.action) {
+            "com.example.expense_split_app.ACTION_ADD_EXPENSE" ->
+                return mapOf("type" to "shortcut", "action" to "add_expense")
+            "com.example.expense_split_app.ACTION_SPLIT_BILL" ->
+                return mapOf("type" to "shortcut", "action" to "split_bill")
+            "com.example.expense_split_app.ACTION_SCAN_RECEIPT" ->
+                return mapOf("type" to "shortcut", "action" to "scan_receipt")
+            "com.example.expense_split_app.ACTION_AI_COACH" ->
+                return mapOf("type" to "shortcut", "action" to "ai_coach")
+        }
+
+        if (intent.action != Intent.ACTION_SEND) return null
+        val mime = intent.type ?: return null
+
+        if (mime.startsWith("image/")) {
+            val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            if (uri != null) {
+                val cachedPath = copyUriToCache(uri)
+                if (cachedPath != null) {
+                    return mapOf(
+                        "type" to "share_image",
+                        "path" to cachedPath,
+                    )
+                }
+            }
+        } else if (mime == "text/plain") {
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+            if (!sharedText.isNullOrEmpty()) {
+                return mapOf(
+                    "type" to "share_text",
+                    "text" to sharedText,
+                )
+            }
+        }
+        return null
+    }
+
+    private fun copyUriToCache(uri: Uri): String? {
+        return try {
+            val target = File(cacheDir, "shared_receipt_${System.currentTimeMillis()}.jpg")
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(target).use { output ->
+                    input.copyTo(output)
+                }
+            }
+            target.absolutePath
+        } catch (_: Exception) {
+            null
+        }
+    }
+}

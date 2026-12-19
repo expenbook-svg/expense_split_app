@@ -1,0 +1,150 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../models/expense.dart';
+
+/// HTTP client connecting the Flutter app to the Node.js / Render backend.
+class ApiClient {
+  ApiClient({http.Client? client, String? baseUrl})
+      : _client = client ?? http.Client(),
+        _baseUrl = _normalizeUrl(
+          baseUrl ?? const String.fromEnvironment('API_BASE_URL'),
+        );
+
+  final http.Client _client;
+  String _baseUrl;
+
+  String get baseUrl => _baseUrl;
+  bool get isConfigured => _baseUrl.isNotEmpty;
+
+  void setBaseUrl(String url) {
+    _baseUrl = _normalizeUrl(url);
+  }
+
+  static String _normalizeUrl(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    return trimmed.endsWith('/')
+        ? trimmed.substring(0, trimmed.length - 1)
+        : trimmed;
+  }
+
+  Future<bool> checkHealth() async {
+    if (!isConfigured) return false;
+    try {
+      final res = await _client
+          .get(Uri.parse('$_baseUrl/health'))
+          .timeout(const Duration(seconds: 8));
+      return res.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>?> fetchState() async {
+    if (!isConfigured) return null;
+    try {
+      final res = await _client
+          .get(Uri.parse('$_baseUrl/api/state'))
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode == 200) {
+        return jsonDecode(res.body) as Map<String, dynamic>;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> syncProfile({
+    double? monthlyCap,
+    String? currencySymbol,
+    String? name,
+  }) async {
+    await _postOrPatch(
+      'PATCH',
+      '/api/profile',
+      {
+        'monthlyCap': ?monthlyCap,
+        'currencySymbol': ?currencySymbol,
+        'name': ?name,
+      },
+    );
+  }
+
+  Future<void> signIn(String email) async {
+    await _postOrPatch('POST', '/api/auth/login', {'email': email});
+  }
+
+  Future<void> signUp(String name, String email) async {
+    await _postOrPatch(
+      'POST',
+      '/api/auth/signup',
+      {'name': name, 'email': email},
+    );
+  }
+
+  Future<void> createExpense({
+    required String title,
+    required double amount,
+    required ExpenseCategory category,
+    required String note,
+    required List<String> splitFriendIds,
+    required bool paidByMe,
+  }) async {
+    await _postOrPatch('POST', '/api/expenses', {
+      'title': title,
+      'amount': amount,
+      'category': category.name,
+      'note': note,
+      'splitFriendIds': splitFriendIds,
+      'paidByMe': paidByMe,
+    });
+  }
+
+  Future<void> deleteExpense(String id) async {
+    if (!isConfigured) return;
+    try {
+      await _client
+          .delete(Uri.parse('$_baseUrl/api/expenses/$id'))
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {}
+  }
+
+  Future<void> settleFriend(String id) async {
+    await _postOrPatch('POST', '/api/splits/friends/$id/settle', const {});
+  }
+
+  Future<void> addFriend(String name) async {
+    await _postOrPatch('POST', '/api/splits/friends', {'name': name});
+  }
+
+  Future<void> addGroup(String name, int memberCount) async {
+    await _postOrPatch(
+      'POST',
+      '/api/splits/groups',
+      {'name': name, 'memberCount': memberCount},
+    );
+  }
+
+  Future<void> _postOrPatch(
+    String method,
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    if (!isConfigured) return;
+    final uri = Uri.parse('$_baseUrl$path');
+    final encoded = jsonEncode(body);
+    final headers = {'Content-Type': 'application/json'};
+    try {
+      if (method == 'PATCH') {
+        await _client
+            .patch(uri, headers: headers, body: encoded)
+            .timeout(const Duration(seconds: 5));
+      } else {
+        await _client
+            .post(uri, headers: headers, body: encoded)
+            .timeout(const Duration(seconds: 5));
+      }
+    } catch (_) {}
+  }
+}

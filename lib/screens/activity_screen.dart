@@ -1,0 +1,305 @@
+import 'package:material_ui/material_ui.dart';
+import '../models/expense.dart';
+import '../state/app_state.dart';
+import '../theme/veloce_theme.dart';
+import '../widgets/glass_card.dart';
+
+class ActivityScreen extends StatefulWidget {
+  const ActivityScreen({super.key, required this.appState});
+
+  final AppState appState;
+
+  @override
+  State<ActivityScreen> createState() => _ActivityScreenState();
+}
+
+class _ActivityScreenState extends State<ActivityScreen> {
+  String _query = '';
+  ExpenseCategory? _selectedCategory;
+  bool _splitOnly = false;
+
+  List<Expense> get _filteredExpenses {
+    return widget.appState.expenses.where((expense) {
+      if (_splitOnly && !expense.isSplit) return false;
+      if (_selectedCategory != null && expense.category != _selectedCategory) {
+        return false;
+      }
+      if (_query.isNotEmpty) {
+        final q = _query.toLowerCase();
+        final matchesTitle = expense.title.toLowerCase().contains(q);
+        final matchesCategory = expense.category.label.toLowerCase().contains(q);
+        if (!matchesTitle && !matchesCategory) return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  void _showExpenseDetail(BuildContext context, Expense expense) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: VelocePalette.of(context).surfaceLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: expense.category.color.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      expense.category.icon,
+                      color: expense.category.color,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          expense.title,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: VelocePalette.of(context).onSurface,
+                          ),
+                        ),
+                        Text(
+                          '${expense.category.label} · ${formatRelativeDate(expense.date)}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: VelocePalette.of(context).onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    formatCurrency(
+                      expense.amount,
+                      symbol: widget.appState.currencySymbol,
+                    ),
+                    style: VeloceTheme.tabularNumber.copyWith(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: VelocePalette.of(context).onSurface,
+                    ),
+                  ),
+                ],
+              ),
+              if (expense.isSplit) ...[
+                const SizedBox(height: 16),
+                GlassCard(
+                  backgroundColor: VeloceColors.surface,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Split ${expense.totalParticipants} ways',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: VelocePalette.of(context).primaryText,
+                        ),
+                      ),
+                      Text(
+                        'Your share: ${formatCurrency(expense.myShare, symbol: widget.appState.currencySymbol)}',
+                        style: VeloceTheme.tabularNumber.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: VelocePalette.of(context).onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (expense.note.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  expense.note,
+                  style: TextStyle(color: VelocePalette.of(context).onSurfaceVariant),
+                ),
+              ],
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    widget.appState.deleteExpense(expense.id);
+                    Navigator.of(context).pop();
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      const SnackBar(content: Text('Expense deleted')),
+                    );
+                  },
+                  icon: Icon(Icons.delete_outline_rounded),
+                  label: Text('Delete Expense'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: VeloceColors.coral,
+                    side: const BorderSide(color: VeloceColors.coral),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: const StadiumBorder(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _filteredExpenses;
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'All Transactions',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: VelocePalette.of(context).onSurface,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                onChanged: (value) => setState(() => _query = value),
+                decoration: const InputDecoration(
+                  hintText: 'Search expenses or categories...',
+                  prefixIcon: Icon(Icons.search_rounded),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 36,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    _FilterPill(
+                      label: 'All',
+                      selected: _selectedCategory == null && !_splitOnly,
+                      onTap: () => setState(() {
+                        _selectedCategory = null;
+                        _splitOnly = false;
+                      }),
+                    ),
+                    const SizedBox(width: 8),
+                    _FilterPill(
+                      label: 'Split Bills',
+                      selected: _splitOnly,
+                      onTap: () => setState(() {
+                        _splitOnly = !_splitOnly;
+                      }),
+                    ),
+                    const SizedBox(width: 8),
+                    ...ExpenseCategory.values.map(
+                      (cat) => Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _FilterPill(
+                          label: cat.label,
+                          selected: _selectedCategory == cat,
+                          onTap: () => setState(() {
+                            _selectedCategory =
+                                _selectedCategory == cat ? null : cat;
+                          }),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: items.isEmpty
+              ? Center(
+                  child: Text(
+                    'No matching expenses found',
+                    style: TextStyle(color: VelocePalette.of(context).onSurfaceVariant),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final expense = items[index];
+                    return Dismissible(
+                      key: ValueKey(expense.id),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 20),
+                        decoration: BoxDecoration(
+                          color: VeloceColors.secondaryContainer,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(
+                          Icons.delete_outline_rounded,
+                          color: Colors.white,
+                        ),
+                      ),
+                      onDismissed: (_) =>
+                          widget.appState.deleteExpense(expense.id),
+                      child: ExpenseTile(
+                        expense: expense,
+                        currencySymbol: widget.appState.currencySymbol,
+                        onTap: () => _showExpenseDetail(context, expense),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FilterPill extends StatelessWidget {
+  const _FilterPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      selected: selected,
+      onSelected: (_) => onTap(),
+      label: Text(label),
+      selectedColor: VeloceColors.electricMint,
+      backgroundColor: VelocePalette.of(context).surfaceHigh,
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: selected
+            ? VeloceColors.onPrimaryContainer
+            : VelocePalette.of(context).onSurface,
+      ),
+      side: BorderSide.none,
+      shape: const StadiumBorder(),
+    );
+  }
+}

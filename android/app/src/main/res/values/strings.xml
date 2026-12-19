@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_add_expense">Add Expense</string>
+    <string name="shortcut_split_bill">Split Bill</string>
+    <string name="shortcut_scan_receipt">Scan Receipt</string>
+    <string name="shortcut_ai_coach">AI Coach</string>
+</resources>

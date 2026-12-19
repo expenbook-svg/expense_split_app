@@ -1,0 +1,69 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Represents a friend and the net balance between you and them.
+///
+/// Positive [netBalance] means they owe you; negative means you owe them.
+class FriendBalance {
+  const FriendBalance({
+    required this.id,
+    required this.name,
+    required this.initials,
+    required this.netBalance,
+  });
+
+  final String id;
+  final String name;
+  final String initials;
+  final double netBalance;
+
+  FriendBalance copyWith({
+    String? id,
+    String? name,
+    String? initials,
+    double? netBalance,
+  }) {
+    return FriendBalance(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      initials: initials ?? this.initials,
+      netBalance: netBalance ?? this.netBalance,
+    );
+  }
+}
+
+/// Represents a shared expense group (e.g., trip or household).
+class SplitGroup {
+  const SplitGroup({
+    required this.id,
+    required this.name,
+    required this.icon,
+    required this.memberCount,
+    required this.settledCount,
+    required this.netBalance,
+  });
+
+  final String id;
+  final String name;
+  final IconData icon;
+  final int memberCount;
+  final int settledCount;
+  final double netBalance;
+
+  SplitGroup copyWith({
+    String? id,
+    String? name,
+    IconData? icon,
+    int? memberCount,
+    int? settledCount,
+    double? netBalance,
+  }) {
+    return SplitGroup(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      icon: icon ?? this.icon,
+      memberCount: memberCount ?? this.memberCount,
+      settledCount: settledCount ?? this.settledCount,
+      netBalance: netBalance ?? this.netBalance,
+    );
+  }
+}

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_expense"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_input_add"
+        android:shortcutShortLabel="@string/shortcut_add_expense"
+        android:shortcutLongLabel="@string/shortcut_add_expense">
+        <intent
+            android:action="com.example.expense_split_app.ACTION_ADD_EXPENSE"
+            android:targetPackage="com.example.expense_split_app"
+            android:targetClass="com.example.expense_split_app.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="split_bill"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_share"
+        android:shortcutShortLabel="@string/shortcut_split_bill"
+        android:shortcutLongLabel="@string/shortcut_split_bill">
+        <intent
+            android:action="com.example.expense_split_app.ACTION_SPLIT_BILL"
+            android:targetPackage="com.example.expense_split_app"
+            android:targetClass="com.example.expense_split_app.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="scan_receipt"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_camera"
+        android:shortcutShortLabel="@string/shortcut_scan_receipt"
+        android:shortcutLongLabel="@string/shortcut_scan_receipt">
+        <intent
+            android:action="com.example.expense_split_app.ACTION_SCAN_RECEIPT"
+            android:targetPackage="com.example.expense_split_app"
+            android:targetClass="com.example.expense_split_app.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="ai_coach"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_btn_speak_now"
+        android:shortcutShortLabel="@string/shortcut_ai_coach"
+        android:shortcutLongLabel="@string/shortcut_ai_coach">
+        <intent
+            android:action="com.example.expense_split_app.ACTION_AI_COACH"
+            android:targetPackage="com.example.expense_split_app"
+            android:targetClass="com.example.expense_split_app.MainActivity" />
+    </shortcut>
+</shortcuts>
