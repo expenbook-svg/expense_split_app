@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
-import '../services/push_notification_service.dart';
+import '../state/app_state.dart';
 import '../theme/veloce_theme.dart';
 import '../widgets/glass_card.dart';
 
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
+  const NotificationsScreen({super.key, this.appState});
+
+  final AppState? appState;
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -12,30 +14,53 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   String _selectedFilter = 'All';
-  bool _allRead = false;
 
   static const _filters = ['All', 'Alerts', 'Bills', 'Streaks'];
 
-  static const List<(String, String, String, String, IconData, Color)> _items =
-      [];
+  IconData _iconFor(String category) => switch (category) {
+        'Alerts' => Icons.warning_amber_rounded,
+        'Bills' => Icons.group_rounded,
+        'Streaks' => Icons.emoji_events_rounded,
+        _ => Icons.notifications_rounded,
+      };
+
+  Color _colorFor(String category) => switch (category) {
+        'Alerts' => VeloceColors.coral,
+        'Bills' => VeloceColors.electricMint,
+        'Streaks' => VeloceColors.amberGold,
+        _ => const Color(0xFF70B5FF),
+      };
 
   @override
   Widget build(BuildContext context) {
-    final visible = _items
-        .where((i) => _selectedFilter == 'All' || i.$1 == _selectedFilter)
+    final state = widget.appState;
+    if (state == null) {
+      return _buildBody(context, const []);
+    }
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) => _buildBody(context, state.notifications),
+    );
+  }
+
+  Widget _buildBody(BuildContext context, List<AppNotificationItem> allItems) {
+    final visible = allItems
+        .where((i) => _selectedFilter == 'All' || i.category == _selectedFilter)
         .toList();
+    final hasUnread = allItems.any((n) => !n.read);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
         actions: [
-          TextButton(
-            onPressed: () => setState(() => _allRead = true),
-            child: Text(
-              _allRead ? 'All read' : 'Mark all read',
-              style: TextStyle(color: VelocePalette.of(context).primaryText),
+          if (allItems.isNotEmpty)
+            TextButton(
+              onPressed: widget.appState?.markAllNotificationsRead,
+              child: Text(
+                hasUnread ? 'Mark all read' : 'All read',
+                style: TextStyle(color: VelocePalette.of(context).primaryText),
+              ),
             ),
-          ),
         ],
       ),
       body: SafeArea(
@@ -77,110 +102,97 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 Expanded(
                   child: visible.isEmpty
                       ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                "You're all caught up — no alerts yet.",
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: VelocePalette.of(context)
-                                      .onSurfaceVariant,
-                                ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 28),
+                            child: Text(
+                              "You're all caught up — alerts appear automatically when you split bills, reach savings goals, or cross 80% of your monthly cap.",
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color:
+                                    VelocePalette.of(context).onSurfaceVariant,
                               ),
-                              const SizedBox(height: 16),
-                              FilledButton.icon(
-                                onPressed: () =>
-                                    PushNotificationService.showSystemNotification(),
-                                icon: const Icon(
-                                  Icons.notifications_active_rounded,
-                                  size: 18,
-                                ),
-                                label: const Text('Send Test Notification'),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: VeloceColors.electricMint,
-                                  foregroundColor:
-                                      VeloceColors.onPrimaryContainer,
-                                  shape: const StadiumBorder(),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         )
                       : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    itemCount: visible.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final item = visible[index];
-                      return GlassCard(
-                        padding: const EdgeInsets.all(14),
-                        borderRadius: 16,
-                        backgroundColor: VelocePalette.of(context).surfaceLow,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: item.$6.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(item.$5, color: item.$6, size: 20),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                          itemCount: visible.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (context, index) {
+                            final item = visible[index];
+                            final accent = _colorFor(item.category);
+                            return GlassCard(
+                              padding: const EdgeInsets.all(14),
+                              borderRadius: 16,
+                              backgroundColor:
+                                  VelocePalette.of(context).surfaceLow,
+                              child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          item.$2,
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            color: VelocePalette.of(context).onSurface,
-                                          ),
-                                        ),
-                                      ),
-                                      if (!_allRead && index < 2)
-                                        Container(
-                                          width: 8,
-                                          height: 8,
-                                          decoration: const BoxDecoration(
-                                            color: VeloceColors.electricMint,
-                                            shape: BoxShape.circle,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    item.$3,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: VelocePalette.of(context).onSurfaceVariant,
+                                  Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      color: accent.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      _iconFor(item.category),
+                                      color: accent,
+                                      size: 20,
                                     ),
                                   ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    item.$4,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: VelocePalette.of(context).outline,
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                item.title,
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w700,
+                                                  color:
+                                                      VelocePalette.of(context)
+                                                          .onSurface,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              formatRelativeDate(
+                                                  item.createdAt),
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color:
+                                                    VelocePalette.of(context)
+                                                        .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          item.body,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: VelocePalette.of(context)
+                                                .onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-                          ],
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
                 ),
               ],
             ),

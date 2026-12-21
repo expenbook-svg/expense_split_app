@@ -45,6 +45,7 @@ class AppState extends ChangeNotifier {
   late List<FriendBalance> _friends;
   late List<SplitGroup> _groups;
   List<SavingsGoal> _goals = [];
+  List<AppNotificationItem> _notifications = [];
   List<Map<String, dynamic>> _pendingSync = [];
   Map<String, String> _localReceiptCache = {};
   Map<String, double> _categoryLimits = {
@@ -106,6 +107,10 @@ class AppState extends ChangeNotifier {
   List<FriendBalance> get friends => List.unmodifiable(_friends);
   List<SplitGroup> get groups => List.unmodifiable(_groups);
   List<SavingsGoal> get goals => List.unmodifiable(_goals);
+  List<AppNotificationItem> get notifications =>
+      List.unmodifiable(_notifications);
+  int get unreadNotificationsCount =>
+      _notifications.where((n) => !n.read).length;
 
   /// Total personal spending (using your share for split expenses).
   double get totalSpent =>
@@ -839,6 +844,22 @@ class AppState extends ChangeNotifier {
 
     notifyListeners();
     _saveLocalData();
+
+    // Real notification scenarios (Budget threshold & Split created)
+    if (_alertsEnabled) {
+      if (spentRatio >= 0.80) {
+        final pct = (spentRatio * 100).round();
+        final title = spentRatio >= 1.0 ? 'Monthly Cap Exceeded' : 'Budget Alert ($pct%)';
+        final body = 'You have spent $currencySymbol${totalSpent.toStringAsFixed(0)} of your $currencySymbol${_monthlyCap.toStringAsFixed(0)} cap.';
+        addNotification(category: 'Alerts', title: title, body: body);
+        PushNotificationService.showSystemNotification(title: title, body: body);
+      } else if (splitFriendIds.isNotEmpty) {
+        final title = 'Split Added';
+        final body = '${expense.title} split ${expense.totalParticipants} ways ($currencySymbol${expense.perPersonShare.toStringAsFixed(2)} each).';
+        addNotification(category: 'Bills', title: title, body: body);
+        PushNotificationService.showSystemNotification(title: title, body: body);
+      }
+    }
   }
 
   Future<void> _persistExpenseWithOptionalReceipt(
@@ -1006,10 +1027,17 @@ class AppState extends ChangeNotifier {
   void topUpGoal(String goalId, double amount) {
     _goals = _goals.map((g) {
       if (g.id != goalId) return g;
+      final nextSaved = (g.savedAmount + amount).clamp(0.0, g.targetAmount);
+      if (_alertsEnabled && g.savedAmount < g.targetAmount && nextSaved >= g.targetAmount) {
+        final title = 'Goal Reached!';
+        final body = 'You hit your ${g.title} target of $currencySymbol${g.targetAmount.toStringAsFixed(0)}.';
+        addNotification(category: 'Streaks', title: title, body: body);
+        PushNotificationService.showSystemNotification(title: title, body: body);
+      }
       return SavingsGoal(
         id: g.id,
         title: g.title,
-        savedAmount: (g.savedAmount + amount).clamp(0, g.targetAmount),
+        savedAmount: nextSaved,
         targetAmount: g.targetAmount,
       );
     }).toList();
@@ -1017,6 +1045,56 @@ class AppState extends ChangeNotifier {
     _saveLocalData();
     apiClient.topUpGoal(goalId, amount);
   }
+
+  void addNotification({
+    required String category,
+    required String title,
+    required String body,
+  }) {
+    _notifications = [
+      AppNotificationItem(
+        id: 'notif-${DateTime.now().microsecondsSinceEpoch}',
+        category: category,
+        title: title,
+        body: body,
+        createdAt: DateTime.now(),
+      ),
+      ..._notifications,
+    ].take(30).toList();
+    notifyListeners();
+  }
+
+  void markAllNotificationsRead() {
+    _notifications = _notifications
+        .map((n) => AppNotificationItem(
+              id: n.id,
+              category: n.category,
+              title: n.title,
+              body: n.body,
+              createdAt: n.createdAt,
+              read: true,
+            ))
+        .toList();
+    notifyListeners();
+  }
+}
+
+class AppNotificationItem {
+  const AppNotificationItem({
+    required this.id,
+    required this.category,
+    required this.title,
+    required this.body,
+    required this.createdAt,
+    this.read = false,
+  });
+
+  final String id;
+  final String category;
+  final String title;
+  final String body;
+  final DateTime createdAt;
+  final bool read;
 }
 
 class SavingsGoal {

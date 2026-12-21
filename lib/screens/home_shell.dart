@@ -54,6 +54,11 @@ class _HomeShellState extends State<HomeShell> {
       widget.appState.pushNotifications.initialize(
         onForegroundMessage: (title, body) {
           if (!mounted) return;
+          widget.appState.addNotification(
+            category: 'Alerts',
+            title: title,
+            body: body,
+          );
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('$title: $body')),
           );
@@ -62,7 +67,7 @@ class _HomeShellState extends State<HomeShell> {
           if (!mounted) return;
           Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => const NotificationsScreen(),
+              builder: (_) => NotificationsScreen(appState: widget.appState),
             ),
           );
         },

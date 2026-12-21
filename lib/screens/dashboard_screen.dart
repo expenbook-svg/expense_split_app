@@ -464,13 +464,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
             IconButton(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => const NotificationsScreen(),
+                  builder: (_) => NotificationsScreen(appState: appState),
                 ),
               ),
-              icon: const Badge(
-                label: Text('3'),
+              icon: Badge.count(
+                count: appState.unreadNotificationsCount,
+                isLabelVisible: appState.unreadNotificationsCount > 0,
                 backgroundColor: VeloceColors.coral,
-                child: Icon(Icons.notifications_outlined, size: 20),
+                child: const Icon(Icons.notifications_outlined, size: 20),
               ),
               style: IconButton.styleFrom(
                 backgroundColor: palette.surfaceHigh,
