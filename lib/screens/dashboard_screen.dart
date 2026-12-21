@@ -142,6 +142,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final appState = widget.appState;
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: VelocePalette.of(context).surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -149,7 +150,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       builder: (context) {
         final palette = VelocePalette.of(context);
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -235,6 +236,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final appState = widget.appState;
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: VelocePalette.of(context).surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -242,7 +244,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       builder: (context) {
         final palette = VelocePalette.of(context);
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
