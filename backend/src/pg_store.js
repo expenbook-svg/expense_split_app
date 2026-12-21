@@ -56,6 +56,14 @@ export class PgStore {
         username TEXT UNIQUE NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+
+      CREATE TABLE IF NOT EXISTS goals (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        saved_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+        target_amount DOUBLE PRECISION NOT NULL DEFAULT 1000,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
     `);
 
     const { rows: profileRows } = await this.pool.query('SELECT id FROM profiles LIMIT 1');
@@ -68,11 +76,12 @@ export class PgStore {
   }
 
   async getState() {
-    const [pRes, eRes, fRes, gRes] = await Promise.all([
+    const [pRes, eRes, fRes, gRes, goalRes] = await Promise.all([
       this.pool.query('SELECT name, email, monthly_cap, currency_symbol, avatar_url FROM profiles WHERE id = $1', ['default']),
       this.pool.query('SELECT id, title, amount, category, date, note, split_friend_ids, paid_by_me, receipt_url FROM expenses ORDER BY date DESC'),
       this.pool.query('SELECT id, name, initials, net_balance, avatar_url FROM friends ORDER BY name ASC'),
       this.pool.query('SELECT id, name, member_count, settled_count, net_balance FROM split_groups ORDER BY name ASC'),
+      this.pool.query('SELECT id, title, saved_amount, target_amount FROM goals ORDER BY created_at DESC'),
     ]);
 
     const p = pRes.rows[0] || {
@@ -115,6 +124,12 @@ export class PgStore {
         memberCount: Number(r.member_count),
         settledCount: Number(r.settled_count),
         netBalance: Number(r.net_balance),
+      })),
+      goals: goalRes.rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        savedAmount: Number(r.saved_amount),
+        targetAmount: Number(r.target_amount),
       })),
     };
   }
@@ -278,5 +293,33 @@ export class PgStore {
       [handle, cleanEmail],
     );
     return res.rowCount === 0;
+  }
+
+  async addGoal({ title, targetAmount }) {
+    const id = `goal-${Date.now()}`;
+    await this.pool.query(
+      `INSERT INTO goals (id, title, saved_amount, target_amount)
+       VALUES ($1, $2, 0, $3)`,
+      [id, title, targetAmount],
+    );
+    return { id, title, savedAmount: 0, targetAmount };
+  }
+
+  async topUpGoal(id, delta) {
+    const res = await this.pool.query(
+      `UPDATE goals
+       SET saved_amount = LEAST(target_amount, saved_amount + $2)
+       WHERE id = $1
+       RETURNING id, title, saved_amount, target_amount`,
+      [id, delta],
+    );
+    if (res.rowCount === 0) return null;
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      title: r.title,
+      savedAmount: Number(r.saved_amount),
+      targetAmount: Number(r.target_amount),
+    };
   }
 }

@@ -112,6 +112,12 @@ class MainActivity : FlutterActivity() {
                     "getCurrentLocation" -> {
                         fetchCurrentLocationLabel(result)
                     }
+                    "openLocationSettings" -> {
+                        val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                        result.success(true)
+                    }
                     "showTestNotification" -> {
                         val title = call.argument<String>("title") ?: "Expense & Split"
                         val body = call.argument<String>("body") ?: "Push notifications are working!"

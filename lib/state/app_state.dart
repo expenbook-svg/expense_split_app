@@ -44,6 +44,7 @@ class AppState extends ChangeNotifier {
   late List<Expense> _expenses;
   late List<FriendBalance> _friends;
   late List<SplitGroup> _groups;
+  List<SavingsGoal> _goals = [];
   Map<String, double> _categoryLimits = {
     'Dining': 500,
     'Food & Drink': 300,
@@ -102,6 +103,7 @@ class AppState extends ChangeNotifier {
   List<Expense> get expenses => List.unmodifiable(_expenses);
   List<FriendBalance> get friends => List.unmodifiable(_friends);
   List<SplitGroup> get groups => List.unmodifiable(_groups);
+  List<SavingsGoal> get goals => List.unmodifiable(_goals);
 
   /// Total personal spending (using your share for split expenses).
   double get totalSpent =>
@@ -260,7 +262,7 @@ class AppState extends ChangeNotifier {
     }
 
     final rawFriends = data['friends'] as List<dynamic>?;
-    if (rawFriends != null) {
+    if (rawFriends != null && rawFriends.isNotEmpty) {
       _friends = rawFriends.whereType<Map<String, dynamic>>().map((f) {
         return FriendBalance(
           id: f['id']?.toString() ?? '',
@@ -271,7 +273,34 @@ class AppState extends ChangeNotifier {
       }).toList();
     }
 
+    final rawGroups = data['groups'] as List<dynamic>?;
+    if (rawGroups != null && rawGroups.isNotEmpty) {
+      _groups = rawGroups.whereType<Map<String, dynamic>>().map((g) {
+        return SplitGroup(
+          id: g['id']?.toString() ?? '',
+          name: g['name']?.toString() ?? 'Group',
+          icon: Icons.groups_rounded,
+          memberCount: (g['memberCount'] as num?)?.toInt() ?? 2,
+          settledCount: (g['settledCount'] as num?)?.toInt() ?? 0,
+          netBalance: (g['netBalance'] as num?)?.toDouble() ?? 0.0,
+        );
+      }).toList();
+    }
+
+    final rawGoals = data['goals'] as List<dynamic>?;
+    if (rawGoals != null && rawGoals.isNotEmpty) {
+      _goals = rawGoals.whereType<Map<String, dynamic>>().map((g) {
+        return SavingsGoal(
+          id: g['id']?.toString() ?? '',
+          title: g['title']?.toString() ?? 'Goal',
+          savedAmount: (g['savedAmount'] as num?)?.toDouble() ?? 0.0,
+          targetAmount: (g['targetAmount'] as num?)?.toDouble() ?? 1000.0,
+        );
+      }).toList();
+    }
+
     notifyListeners();
+    _saveLocalData();
   }
 
   void updateMonthlyCap(double newCap) {
@@ -466,6 +495,7 @@ class AppState extends ChangeNotifier {
   static const _expensesPrefKey = 'veloce_expenses_json';
   static const _friendsPrefKey = 'veloce_friends_json';
   static const _groupsPrefKey = 'veloce_groups_json';
+  static const _goalsPrefKey = 'veloce_goals_json';
   static const _categoryLimitsPrefKey = 'veloce_category_limits_json';
 
   Future<void> loadPreferences() async {
@@ -563,6 +593,19 @@ class AppState extends ChangeNotifier {
           (k, v) => MapEntry(k, (v as num?)?.toDouble() ?? 300),
         );
       }
+
+      final rawGoals = prefs.getString(_goalsPrefKey);
+      if (rawGoals != null && rawGoals.isNotEmpty) {
+        final list = jsonDecode(rawGoals) as List<dynamic>;
+        _goals = list.whereType<Map<String, dynamic>>().map((g) {
+          return SavingsGoal(
+            id: g['id']?.toString() ?? '',
+            title: g['title']?.toString() ?? 'Goal',
+            savedAmount: (g['savedAmount'] as num?)?.toDouble() ?? 0.0,
+            targetAmount: (g['targetAmount'] as num?)?.toDouble() ?? 1000.0,
+          );
+        }).toList();
+      }
       notifyListeners();
     } catch (_) {
       // Ignore storage errors in tests or unsupported environments.
@@ -637,6 +680,17 @@ class AppState extends ChangeNotifier {
       await prefs.setString(
         _categoryLimitsPrefKey,
         jsonEncode(_categoryLimits),
+      );
+      await prefs.setString(
+        _goalsPrefKey,
+        jsonEncode(_goals
+            .map((g) => {
+                  'id': g.id,
+                  'title': g.title,
+                  'savedAmount': g.savedAmount,
+                  'targetAmount': g.targetAmount,
+                })
+            .toList()),
       );
     } catch (_) {}
   }
@@ -783,4 +837,51 @@ class AppState extends ChangeNotifier {
     _saveLocalData();
     apiClient.addGroup(trimmed, count);
   }
+
+  void addGoal(String title, double targetAmount) {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return;
+    final target = targetAmount > 0 ? targetAmount : 1000.0;
+    _goals = [
+      SavingsGoal(
+        id: 'goal-${DateTime.now().microsecondsSinceEpoch}',
+        title: trimmed,
+        savedAmount: 0,
+        targetAmount: target,
+      ),
+      ..._goals,
+    ];
+    notifyListeners();
+    _saveLocalData();
+    apiClient.addGoal(trimmed, target);
+  }
+
+  void topUpGoal(String goalId, double amount) {
+    _goals = _goals.map((g) {
+      if (g.id != goalId) return g;
+      return SavingsGoal(
+        id: g.id,
+        title: g.title,
+        savedAmount: (g.savedAmount + amount).clamp(0, g.targetAmount),
+        targetAmount: g.targetAmount,
+      );
+    }).toList();
+    notifyListeners();
+    _saveLocalData();
+    apiClient.topUpGoal(goalId, amount);
+  }
+}
+
+class SavingsGoal {
+  const SavingsGoal({
+    required this.id,
+    required this.title,
+    required this.savedAmount,
+    required this.targetAmount,
+  });
+
+  final String id;
+  final String title;
+  final double savedAmount;
+  final double targetAmount;
 }

@@ -345,6 +345,39 @@ app.get('/api/users/check', async (req, res) => {
   return res.json({ available });
 });
 
+app.post('/api/goals', async (req, res) => {
+  const { title, targetAmount = 1000 } = req.body ?? {};
+  const trimmed = String(title || '').trim();
+  if (!trimmed) return res.status(400).json({ error: 'Goal title is required' });
+  const target = Number(targetAmount) > 0 ? Number(targetAmount) : 1000;
+  if (pgStore) {
+    const goal = await pgStore.addGoal({ title: trimmed, targetAmount: target });
+    return res.status(201).json({ goal });
+  }
+  const db = readDb();
+  db.goals = db.goals || [];
+  const goal = { id: `goal-${Date.now()}`, title: trimmed, savedAmount: 0, targetAmount: target };
+  db.goals.unshift(goal);
+  writeDb(db);
+  return res.status(201).json({ goal });
+});
+
+app.post('/api/goals/:id/topup', async (req, res) => {
+  const delta = Number(req.body?.amount ?? 50);
+  if (pgStore) {
+    const goal = await pgStore.topUpGoal(req.params.id, delta);
+    if (!goal) return res.status(404).json({ error: 'Goal not found' });
+    return res.json({ goal });
+  }
+  const db = readDb();
+  db.goals = db.goals || [];
+  const idx = db.goals.findIndex((g) => g.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Goal not found' });
+  db.goals[idx].savedAmount = Math.min(db.goals[idx].targetAmount, db.goals[idx].savedAmount + delta);
+  writeDb(db);
+  return res.json({ goal: db.goals[idx] });
+});
+
 app.get('/invite', (req, res) => {
   const by = String(req.query.by || 'a friend').replace(/[<>]/g, '');
   const friend = String(req.query.friend || '').replace(/[<>]/g, '');

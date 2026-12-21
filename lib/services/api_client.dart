@@ -173,6 +173,22 @@ class ApiClient {
     );
   }
 
+  Future<void> addGoal(String title, double targetAmount) async {
+    await _postOrPatch(
+      'POST',
+      '/api/goals',
+      {'title': title, 'targetAmount': targetAmount},
+    );
+  }
+
+  Future<void> topUpGoal(String id, double amount) async {
+    await _postOrPatch(
+      'POST',
+      '/api/goals/$id/topup',
+      {'amount': amount},
+    );
+  }
+
   /// Registers or updates the user's unique `@username` on the backend.
   Future<({String username, bool conflict})> registerUser({
     required String name,

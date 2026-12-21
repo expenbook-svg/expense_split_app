@@ -172,9 +172,11 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
           await _nativeChannel.invokeMethod<String>('getCurrentLocation');
       if (!mounted) return;
       if (label == 'LOCATION_DISABLED') {
+        await _nativeChannel.invokeMethod<void>('openLocationSettings');
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Device Location (GPS) is off — turn it on or type place'),
+            content: Text('Turn on Location, then tap the location icon again'),
           ),
         );
       } else if (label != null && label.trim().isNotEmpty) {

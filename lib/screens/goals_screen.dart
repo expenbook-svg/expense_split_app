@@ -14,10 +14,8 @@ class GoalsScreen extends StatefulWidget {
 }
 
 class _GoalsScreenState extends State<GoalsScreen> {
-  final List<_SavingsBucket> _buckets = [];
-
   double get _totalSaved =>
-      _buckets.fold(0.0, (sum, b) => sum + b.savedAmount);
+      widget.appState.goals.fold(0.0, (sum, b) => sum + b.savedAmount);
 
   Future<void> _addBucketDialog() async {
     final nameController = TextEditingController();
@@ -64,35 +62,16 @@ class _GoalsScreenState extends State<GoalsScreen> {
       ),
     );
     if (result != null && result.name.isNotEmpty) {
-      setState(() {
-        _buckets.add(
-          _SavingsBucket(
-            result.name,
-            0,
-            result.target > 0 ? result.target : 1000,
-            Icons.savings_rounded,
-            false,
-          ),
-        );
-      });
+      widget.appState.addGoal(result.name, result.target);
     }
   }
 
-  void _topUpBucket(int index) {
-    setState(() {
-      final b = _buckets[index];
-      _buckets[index] = _SavingsBucket(
-        b.title,
-        (b.savedAmount + 50).clamp(0, b.targetAmount),
-        b.targetAmount,
-        b.icon,
-        b.autoSave,
-      );
-    });
+  void _topUpBucket(SavingsGoal bucket) {
+    widget.appState.topUpGoal(bucket.id, 50);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Added ${widget.appState.currencySymbol}50 to ${_buckets[index].title}',
+          'Added ${widget.appState.currencySymbol}50 to ${bucket.title}',
         ),
       ),
     );
@@ -100,10 +79,14 @@ class _GoalsScreenState extends State<GoalsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sym = widget.appState.currencySymbol;
-    final bottomClearance = MediaQuery.viewPaddingOf(context).bottom + 132;
+    return ListenableBuilder(
+      listenable: widget.appState,
+      builder: (context, _) {
+        final buckets = widget.appState.goals;
+        final sym = widget.appState.currencySymbol;
+        final bottomClearance = MediaQuery.viewPaddingOf(context).bottom + 132;
 
-    return ListView(
+        return ListView(
       padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance),
       children: [
         Row(
@@ -164,9 +147,9 @@ class _GoalsScreenState extends State<GoalsScreen> {
             ),
             const SizedBox(width: 8),
             Text(
-              _buckets.isEmpty
+              buckets.isEmpty
                   ? widget.appState.strings.activeBuckets(0)
-                  : '${widget.appState.strings.activeBuckets(_buckets.length)} · +${sym}50',
+                  : '${widget.appState.strings.activeBuckets(buckets.length)} · +${sym}50',
               style: TextStyle(
                 fontSize: 12,
                 color: VelocePalette.of(context).onSurfaceVariant,
@@ -175,7 +158,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
           ],
         ),
         const SizedBox(height: 10),
-        if (_buckets.isEmpty)
+        if (buckets.isEmpty)
           GlassCard(
             padding: const EdgeInsets.all(20),
             borderRadius: 18,
@@ -211,7 +194,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: _buckets.length,
+            itemCount: buckets.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               mainAxisSpacing: 10,
@@ -219,11 +202,11 @@ class _GoalsScreenState extends State<GoalsScreen> {
               childAspectRatio: 1.15,
             ),
             itemBuilder: (context, index) {
-              final bucket = _buckets[index];
+              final bucket = buckets[index];
               final progress =
                   (bucket.savedAmount / bucket.targetAmount).clamp(0.0, 1.0);
               return GlassCard(
-                onTap: () => _topUpBucket(index),
+                onTap: () => _topUpBucket(bucket),
                 padding: const EdgeInsets.all(14),
                 borderRadius: 18,
                 backgroundColor: VelocePalette.of(context).surfaceLow,
@@ -235,7 +218,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Icon(
-                          bucket.icon,
+                          Icons.savings_rounded,
                           size: 20,
                           color: VelocePalette.of(context).primaryText,
                         ),
@@ -291,21 +274,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
           ),
       ],
     );
+      },
+    );
   }
-}
-
-class _SavingsBucket {
-  const _SavingsBucket(
-    this.title,
-    this.savedAmount,
-    this.targetAmount,
-    this.icon,
-    this.autoSave,
-  );
-
-  final String title;
-  final double savedAmount;
-  final double targetAmount;
-  final IconData icon;
-  final bool autoSave;
 }
