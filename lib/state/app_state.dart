@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../l10n/app_strings.dart';
 import '../models/expense.dart';
 import '../models/split_models.dart';
 import '../services/api_client.dart';
@@ -24,6 +25,7 @@ class AppState extends ChangeNotifier {
   String _userEmail = '';
   String _avatarUrl = '';
   String _currencySymbol = '\$';
+  String _languageCode = 'en';
   bool _alertsEnabled = true;
   bool _biometricLock = false;
   bool _isAuthenticated = false;
@@ -44,6 +46,8 @@ class AppState extends ChangeNotifier {
   String get userEmail => _userEmail;
   String get avatarUrl => _avatarUrl;
   String get currencySymbol => _currencySymbol;
+  String get languageCode => _languageCode;
+  AppStrings get strings => AppStrings.of(_languageCode);
   bool get alertsEnabled => _alertsEnabled;
   bool get biometricLock => _biometricLock;
   bool get isAuthenticated => _isAuthenticated;
@@ -180,6 +184,20 @@ class AppState extends ChangeNotifier {
     _currencySymbol = symbol;
     notifyListeners();
     apiClient.syncProfile(currencySymbol: symbol);
+    _saveStringPref(_currencyPrefKey, symbol);
+  }
+
+  void updateLanguageCode(String code) {
+    _languageCode = code;
+    notifyListeners();
+    _saveStringPref(_langPrefKey, code);
+  }
+
+  Future<void> _saveStringPref(String key, String value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(key, value);
+    } catch (_) {}
   }
 
   void setAlertsEnabled(bool value) {
@@ -274,6 +292,8 @@ class AppState extends ChangeNotifier {
   static const _namePrefKey = 'veloce_user_name';
   static const _emailPrefKey = 'veloce_user_email';
   static const _avatarPrefKey = 'veloce_avatar_url';
+  static const _currencyPrefKey = 'veloce_currency_symbol';
+  static const _langPrefKey = 'veloce_language_code';
 
   Future<void> loadPreferences() async {
     try {
@@ -283,6 +303,14 @@ class AppState extends ChangeNotifier {
         _themeMode = ThemeMode.light;
       } else if (savedTheme == 'dark') {
         _themeMode = ThemeMode.dark;
+      }
+      final savedCurrency = prefs.getString(_currencyPrefKey);
+      if (savedCurrency != null && savedCurrency.isNotEmpty) {
+        _currencySymbol = savedCurrency;
+      }
+      final savedLang = prefs.getString(_langPrefKey);
+      if (savedLang != null && savedLang.isNotEmpty) {
+        _languageCode = savedLang;
       }
       final savedAuth = prefs.getBool(_authPrefKey) ?? false;
       if (savedAuth) {

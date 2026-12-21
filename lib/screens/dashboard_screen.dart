@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import '../l10n/app_strings.dart';
 import '../state/app_state.dart';
 import '../theme/veloce_theme.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/spending_pace_chart.dart';
 import 'activity_screen.dart';
 import 'add_expense_sheet.dart';
 import 'ai_coach_screen.dart';
@@ -67,6 +69,186 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  void _showCurrencySheet(BuildContext context) {
+    final appState = widget.appState;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: VelocePalette.of(context).surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        final palette = VelocePalette.of(context);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: palette.outlineVariant,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Select Currency',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: palette.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...AppStrings.currencies.map((c) {
+                  final selected = appState.currencySymbol == c.symbol;
+                  return ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    tileColor: selected
+                        ? VeloceColors.electricMint.withValues(alpha: 0.14)
+                        : null,
+                    leading: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: palette.surfaceHigh,
+                      child: Text(
+                        c.symbol,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: palette.primaryText,
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      '${c.code} (${c.symbol})',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: palette.onSurface,
+                      ),
+                    ),
+                    subtitle: Text(
+                      c.label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: palette.onSurfaceVariant,
+                      ),
+                    ),
+                    trailing: selected
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            color: palette.primaryText,
+                          )
+                        : null,
+                    onTap: () {
+                      appState.updateCurrencySymbol(c.symbol);
+                      Navigator.of(context).pop();
+                    },
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showLanguageSheet(BuildContext context) {
+    final appState = widget.appState;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: VelocePalette.of(context).surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        final palette = VelocePalette.of(context);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: palette.outlineVariant,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Select Language',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: palette.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...AppStrings.languages.map((l) {
+                  final selected = appState.languageCode == l.code;
+                  return ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    tileColor: selected
+                        ? VeloceColors.electricMint.withValues(alpha: 0.14)
+                        : null,
+                    leading: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: palette.surfaceHigh,
+                      child: Text(
+                        l.shortLabel,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: palette.primaryText,
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      l.name,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: palette.onSurface,
+                      ),
+                    ),
+                    trailing: selected
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            color: palette.primaryText,
+                          )
+                        : null,
+                    onTap: () {
+                      appState.updateLanguageCode(l.code);
+                      Navigator.of(context).pop();
+                    },
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final appState = widget.appState;
@@ -78,6 +260,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     final palette = VelocePalette.of(context);
     final sym = appState.currencySymbol;
+    final strings = appState.strings;
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance),
       children: [
@@ -114,7 +297,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Good morning,',
+                    strings.greeting,
                     style: TextStyle(
                       fontSize: 12,
                       color: palette.onSurfaceVariant,
@@ -198,7 +381,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
+
+        // Quick Currency & Language Switcher Bar
+        Row(
+          children: [
+            Expanded(
+              child: _LocaleChipButton(
+                icon: Icons.currency_exchange_rounded,
+                label: '${AppStrings.currencyCodeFor(sym)} ($sym)',
+                onTap: () => _showCurrencySheet(context),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _LocaleChipButton(
+                icon: Icons.translate_rounded,
+                label:
+                    'Lang: ${AppStrings.languageShortFor(appState.languageCode)}',
+                onTap: () => _showLanguageSheet(context),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
 
         // Safe-to-Spend Hero Card (exact Stitch structure)
         GlassCard(
@@ -214,7 +420,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Safe-to-Spend',
+                        strings.safeToSpend,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -265,7 +471,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'left today',
+                    strings.leftToday,
                     style: TextStyle(
                       fontSize: 13,
                       color: palette.onSurfaceVariant,
@@ -292,12 +498,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _MetricColumn(
-                    label: 'Remaining Balance',
+                    label: strings.remainingBalance,
                     value: formatCurrency(remaining, symbol: sym),
                     valueColor: palette.onSurface,
                   ),
                   _MetricColumn(
-                    label: 'Monthly Cap',
+                    label: strings.monthlyCap,
                     value: formatCurrency(appState.monthlyCap, symbol: sym),
                     valueColor: palette.onSurfaceVariant,
                   ),
@@ -308,55 +514,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         const SizedBox(height: 14),
 
-        // Spending Pace Card (shown once user has expenses)
-        if (appState.expenses.isNotEmpty) ...[
-          GlassCard(
-            padding: const EdgeInsets.all(16),
-            borderRadius: 20,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Spending Pace',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: palette.onSurface,
-                          ),
-                        ),
-                        Text(
-                          '${(spentRatio * 100).round()}% of monthly cap used',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: spentRatio > 0.85
-                                ? palette.secondaryText
-                                : palette.primaryText,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      formatCurrency(appState.totalSpent, symbol: sym),
-                      style: VeloceTheme.tabularNumber.copyWith(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: palette.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
+        // Spending Pace Stock-Style Chart (driven by real expenses)
+        SpendingPaceCard(
+          expenses: appState.expenses,
+          monthlyCap: appState.monthlyCap,
+          currencySymbol: sym,
+        ),
+        const SizedBox(height: 14),
 
         // Quick Actions Row (exact Stitch labels: Scan Receipt, Split Bill, Add Expense, AI Insights)
         Row(
@@ -364,7 +528,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Expanded(
               child: _QuickActionButton(
                 icon: Icons.document_scanner_rounded,
-                label: 'Scan Receipt',
+                label: strings.scanReceipt,
                 accent: const Color(0xFF70B5FF),
                 onTap: () => showAddExpenseSheet(
                   context,
@@ -377,7 +541,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Expanded(
               child: _QuickActionButton(
                 icon: Icons.group_add_rounded,
-                label: 'Split Bill',
+                label: strings.splitBill,
                 accent: VeloceColors.amberGold,
                 onTap: () => _openSplitBills(context),
               ),
@@ -386,7 +550,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Expanded(
               child: _QuickActionButton(
                 icon: Icons.add_rounded,
-                label: 'Add Expense',
+                label: strings.addExpense,
                 accent: VeloceColors.electricMint,
                 onTap: () => showAddExpenseSheet(context, appState),
               ),
@@ -395,7 +559,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Expanded(
               child: _QuickActionButton(
                 icon: Icons.auto_awesome_rounded,
-                label: 'AI Insights',
+                label: strings.aiInsights,
                 accent: VeloceColors.coral,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -428,7 +592,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Category Budgets',
+                  strings.categoryBudgets,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -437,7 +601,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ),
               Text(
-                'View limits',
+                strings.viewLimits,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -459,7 +623,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Recent Activity',
+              strings.recentActivity,
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
@@ -469,7 +633,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             TextButton(
               onPressed: () => _openAllTransactions(context),
               child: Text(
-                'See all',
+                strings.viewAll,
                 style: TextStyle(color: palette.primaryText),
               ),
             ),
@@ -584,6 +748,52 @@ class _QuickActionButton extends StatelessWidget {
               fontWeight: FontWeight.w600,
               color: palette.onSurface,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LocaleChipButton extends StatelessWidget {
+  const _LocaleChipButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = VelocePalette.of(context);
+    return GlassCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      borderRadius: 14,
+      backgroundColor: palette.surfaceLow,
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: palette.primaryText),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: palette.onSurface,
+              ),
+            ),
+          ),
+          Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 18,
+            color: palette.onSurfaceVariant,
           ),
         ],
       ),
