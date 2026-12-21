@@ -359,22 +359,33 @@ class AppState extends ChangeNotifier {
         .toSet();
     final rawGroups = data['groups'] as List<dynamic>?;
     if (rawGroups != null) {
+      final prevGroups = {for (final g in _groups) g.id: g};
       _groups = rawGroups
           .whereType<Map<String, dynamic>>()
           .where((g) => !pendingDeletedGroupIds.contains(g['id']?.toString()))
           .map((g) {
+        final id = g['id']?.toString() ?? '';
+        final remoteMembers = (g['memberIds'] as List<dynamic>?)
+                ?.map((x) => x.toString())
+                .toList() ??
+            const <String>[];
+        final local = prevGroups[id];
+        final mergedMembers = remoteMembers.isNotEmpty
+            ? remoteMembers
+            : (local?.memberIds ?? const <String>[]);
         return SplitGroup(
-          id: g['id']?.toString() ?? '',
+          id: id,
           name: g['name']?.toString() ?? 'Group',
           icon: Icons.groups_rounded,
-          memberCount: (g['memberCount'] as num?)?.toInt() ?? 2,
+          memberCount: mergedMembers.isNotEmpty
+              ? mergedMembers.length + 1
+              : ((g['memberCount'] as num?)?.toInt() ?? 2),
           settledCount: (g['settledCount'] as num?)?.toInt() ?? 0,
           netBalance: (g['netBalance'] as num?)?.toDouble() ?? 0.0,
-          memberIds: (g['memberIds'] as List<dynamic>?)
-                  ?.map((x) => x.toString())
-                  .toList() ??
-              const [],
-          adminName: g['adminName']?.toString() ?? _userName,
+          memberIds: mergedMembers,
+          adminName: (g['adminName']?.toString().isNotEmpty ?? false)
+              ? g['adminName'].toString()
+              : (local?.adminName ?? _userName),
         );
       }).toList();
     }
@@ -1062,10 +1073,11 @@ class AppState extends ChangeNotifier {
         ? '${parts.first[0]}${parts.last[0]}'.toUpperCase()
         : trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
 
+    final id = 'f-${DateTime.now().microsecondsSinceEpoch}';
     _friends = [
       ..._friends,
       FriendBalance(
-        id: 'f-${DateTime.now().microsecondsSinceEpoch}',
+        id: id,
         name: trimmed,
         initials: initials,
         netBalance: 0,
@@ -1074,8 +1086,8 @@ class AppState extends ChangeNotifier {
     ];
     notifyListeners();
     _saveLocalData();
-    apiClient.addFriend(trimmed).then((ok) {
-      if (!ok) _enqueueSync({'type': 'friend', 'name': trimmed});
+    apiClient.addFriend(trimmed, id: id).then((ok) {
+      if (!ok) _enqueueSync({'type': 'friend', 'id': id, 'name': trimmed});
     });
     if (avatarUrl.isEmpty) {
       refreshFriendAvatars();
@@ -1145,6 +1157,27 @@ class AppState extends ChangeNotifier {
         .then((ok) {
       if (!ok) _enqueueSync({'type': 'group', 'name': trimmed, 'memberCount': count});
     });
+  }
+
+  void addMemberToGroup(String groupId, String friendId) {
+    _groups = _groups.map((g) {
+      if (g.id != groupId || g.memberIds.contains(friendId)) return g;
+      final updatedIds = [...g.memberIds, friendId];
+      final updated = g.copyWith(
+        memberIds: List.unmodifiable(updatedIds),
+        memberCount: updatedIds.length + 1,
+      );
+      apiClient.addGroup(
+        updated.name,
+        updated.memberCount,
+        id: updated.id,
+        memberIds: updated.memberIds,
+        adminName: updated.adminName,
+      );
+      return updated;
+    }).toList();
+    notifyListeners();
+    _saveLocalData();
   }
 
   void removeMemberFromGroup(String groupId, String friendId) {

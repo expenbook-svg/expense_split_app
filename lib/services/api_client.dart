@@ -164,8 +164,14 @@ class ApiClient {
   Future<bool> settleFriend(String id) =>
       _postOrPatch('POST', '/api/splits/friends/$id/settle', const {});
 
-  Future<bool> addFriend(String name) =>
-      _postOrPatch('POST', '/api/splits/friends', {'name': name});
+  Future<bool> addFriend(String name, {String? id}) => _postOrPatch(
+        'POST',
+        '/api/splits/friends',
+        {
+          if (id != null && id.isNotEmpty) 'id': id,
+          'name': name,
+        },
+      );
 
   Future<bool> addGroup(
     String name,

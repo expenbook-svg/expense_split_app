@@ -173,7 +173,7 @@ app.delete('/api/expenses/:id', async (req, res) => {
 });
 
 app.post('/api/splits/friends', async (req, res) => {
-  const { name } = req.body ?? {};
+  const { id, name } = req.body ?? {};
   const trimmed = String(name || '').trim();
   if (!trimmed) return res.status(400).json({ error: 'Friend name is required' });
   const parts = trimmed.split(/\s+/);
@@ -183,11 +183,15 @@ app.post('/api/splits/friends', async (req, res) => {
       : trimmed.slice(0, 2).toUpperCase();
 
   if (pgStore) {
-    const friend = await pgStore.addFriend({ name: trimmed, initials });
+    const friend = await pgStore.addFriend({
+      id: id ? String(id) : undefined,
+      name: trimmed,
+      initials,
+    });
     return res.status(201).json({ friend });
   }
   const db = readDb();
-  const friend = { id: `f-${Date.now()}`, name: trimmed, initials, netBalance: 0 };
+  const friend = { id: id || `f-${Date.now()}`, name: trimmed, initials, netBalance: 0 };
   db.friends.push(friend);
   writeDb(db);
   return res.status(201).json({ friend });

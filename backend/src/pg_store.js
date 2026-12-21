@@ -195,10 +195,12 @@ export class PgStore {
     return res.rowCount > 0;
   }
 
-  async addFriend({ name, initials }) {
-    const id = `f-${Date.now()}`;
+  async addFriend({ id: givenId, name, initials }) {
+    const id = givenId || `f-${Date.now()}`;
     await this.pool.query(
-      `INSERT INTO friends (id, name, initials, net_balance) VALUES ($1, $2, $3, 0)`,
+      `INSERT INTO friends (id, name, initials, net_balance)
+       VALUES ($1, $2, $3, 0)
+       ON CONFLICT (id) DO NOTHING`,
       [id, name, initials],
     );
     return { id, name, initials, netBalance: 0 };

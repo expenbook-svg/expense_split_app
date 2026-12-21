@@ -1013,6 +1013,65 @@ class _GroupDetailScreenState extends State<_GroupDetailScreen> {
                               ),
                             ),
                           ),
+                          if (appState.friends
+                              .any((f) => !currentGroup.memberIds.contains(f.id)))
+                            ActionChip(
+                              avatar: Icon(
+                                Icons.person_add_alt_1_rounded,
+                                size: 15,
+                                color: palette.primaryText,
+                              ),
+                              label: const Text('Add'),
+                              backgroundColor: palette.surfaceHigh,
+                              side: BorderSide.none,
+                              shape: const StadiumBorder(),
+                              onPressed: () {
+                                final available = appState.friends
+                                    .where((f) =>
+                                        !currentGroup.memberIds.contains(f.id))
+                                    .toList();
+                                showVeloceDialog<void>(
+                                  context: context,
+                                  builder: (ctx) => VeloceDialog(
+                                    icon: Icons.person_add_rounded,
+                                    title: 'Add to ${currentGroup.name}',
+                                    subtitle: 'Select a friend to include',
+                                    content: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: available.map((f) {
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 8),
+                                          child: Material(
+                                            color: VelocePalette.of(ctx)
+                                                .surfaceLow,
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                            clipBehavior: Clip.antiAlias,
+                                            child: ListTile(
+                                              title: Text(f.name),
+                                              trailing: Icon(
+                                                Icons.add_rounded,
+                                                color: VelocePalette.of(ctx)
+                                                    .primaryText,
+                                              ),
+                                              onTap: () {
+                                                appState.addMemberToGroup(
+                                                  currentGroup.id,
+                                                  f.id,
+                                                );
+                                                Navigator.of(ctx).pop();
+                                              },
+                                            ),
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                    cancelLabel: 'Close',
+                                  ),
+                                );
+                              },
+                            ),
                         ],
                       ),
                     ),
