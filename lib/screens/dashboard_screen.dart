@@ -384,31 +384,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    strings.greeting,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: palette.onSurfaceVariant,
-                    ),
-                  ),
-                  Text(
-                    appState.userName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: palette.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            const SizedBox(width: 10),
             InkWell(
               onTap: () => _showHealthBreakdown(context),
               borderRadius: BorderRadius.circular(999),
@@ -443,7 +419,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            const Spacer(),
             IconButton(
               tooltip: appState.isDarkMode
                   ? 'Switch to Light Theme'
@@ -476,6 +452,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
               style: IconButton.styleFrom(
                 backgroundColor: palette.surfaceHigh,
                 foregroundColor: palette.onSurface,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // Full-width greeting & user name (never cramped by action buttons)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              strings.greeting,
+              style: TextStyle(
+                fontSize: 13,
+                color: palette.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              appState.userName,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: palette.onSurface,
               ),
             ),
           ],

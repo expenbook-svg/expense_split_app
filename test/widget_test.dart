@@ -34,7 +34,7 @@ void main() {
     // Back to Home tab -> Split Bills & Groups
     await tester.tap(find.byIcon(Icons.home_rounded));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, -200));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -280));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Split Bill'));
     await tester.pumpAndSettle();
@@ -43,7 +43,7 @@ void main() {
     // Back to Home -> Profile & Settings
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, 200));
+    await tester.drag(find.byType(ListView).first, const Offset(0, 300));
     await tester.pumpAndSettle();
     await tester.tap(find.text('US'));
     await tester.pumpAndSettle();
