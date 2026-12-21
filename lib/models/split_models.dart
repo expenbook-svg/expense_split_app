@@ -40,6 +40,8 @@ class SplitGroup {
     required this.memberCount,
     required this.settledCount,
     required this.netBalance,
+    this.memberIds = const [],
+    this.adminName = 'You',
   });
 
   final String id;
@@ -48,6 +50,8 @@ class SplitGroup {
   final int memberCount;
   final int settledCount;
   final double netBalance;
+  final List<String> memberIds;
+  final String adminName;
 
   SplitGroup copyWith({
     String? id,
@@ -56,6 +60,8 @@ class SplitGroup {
     int? memberCount,
     int? settledCount,
     double? netBalance,
+    List<String>? memberIds,
+    String? adminName,
   }) {
     return SplitGroup(
       id: id ?? this.id,
@@ -64,6 +70,8 @@ class SplitGroup {
       memberCount: memberCount ?? this.memberCount,
       settledCount: settledCount ?? this.settledCount,
       netBalance: netBalance ?? this.netBalance,
+      memberIds: memberIds ?? this.memberIds,
+      adminName: adminName ?? this.adminName,
     );
   }
 }

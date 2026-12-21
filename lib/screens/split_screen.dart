@@ -146,51 +146,134 @@ class SplitScreen extends StatelessWidget {
 
   Future<void> _showAddGroupDialog(BuildContext context) async {
     final nameController = TextEditingController();
-    final membersController = TextEditingController(text: '3');
-    final result = await showVeloceDialog<({String name, int members})>(
+    final selectedMemberIds = <String>{};
+    final friends = appState.friends;
+
+    final result =
+        await showVeloceDialog<({String name, List<String> memberIds})>(
       context: context,
       builder: (context) => ManagedDialog(
-        controllers: [nameController, membersController],
-        builder: (context) => VeloceDialog(
-          icon: Icons.group_add_rounded,
-          title: 'New Split Group',
-          subtitle: 'Share trips, rent, or dinners',
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  hintText: 'Group name',
-                  prefixIcon: Icon(Icons.groups_outlined, size: 18),
-                ),
-                autofocus: true,
+        controllers: [nameController],
+        builder: (context) => StatefulBuilder(
+          builder: (context, setModalState) {
+            final palette = VelocePalette.of(context);
+            return VeloceDialog(
+              icon: Icons.group_add_rounded,
+              title: 'New Split Group',
+              subtitle: 'Admin: ${appState.userName} (You)',
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: nameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      hintText: 'Group name (e.g. Goa Trip)',
+                      prefixIcon: Icon(Icons.groups_outlined, size: 18),
+                    ),
+                    autofocus: true,
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Select Members (${selectedMemberIds.length + 1} total)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: palette.onSurfaceVariant,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              VeloceColors.electricMint.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'You · Admin',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: palette.primaryText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (friends.isEmpty)
+                    Text(
+                      'Add friends first to include them, or create now and invite later.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: palette.onSurfaceVariant,
+                      ),
+                    )
+                  else
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: friends.map((friend) {
+                        final isSelected =
+                            selectedMemberIds.contains(friend.id);
+                        return FilterChip(
+                          selected: isSelected,
+                          label: Text(friend.name),
+                          selectedColor: VeloceColors.electricMint,
+                          backgroundColor: palette.surfaceHigh,
+                          checkmarkColor: VeloceColors.onPrimaryContainer,
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isSelected
+                                ? VeloceColors.onPrimaryContainer
+                                : palette.onSurface,
+                          ),
+                          side: BorderSide.none,
+                          shape: const StadiumBorder(),
+                          onSelected: (selected) {
+                            setModalState(() {
+                              if (selected) {
+                                selectedMemberIds.add(friend.id);
+                              } else {
+                                selectedMemberIds.remove(friend.id);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: membersController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  hintText: 'Number of members',
-                  labelText: 'Members',
-                ),
-              ),
-            ],
-          ),
-          cancelLabel: 'Cancel',
-          confirmLabel: 'Create',
-          onConfirm: () {
-            final name = nameController.text.trim();
-            final count = int.tryParse(membersController.text.trim()) ?? 3;
-            Navigator.of(context).pop((name: name, members: count));
+              cancelLabel: 'Cancel',
+              confirmLabel: 'Create Group',
+              onConfirm: () {
+                final name = nameController.text.trim();
+                Navigator.of(context).pop((
+                  name: name,
+                  memberIds: selectedMemberIds.toList(),
+                ));
+              },
+            );
           },
         ),
       ),
     );
 
     if (result != null && result.name.isNotEmpty) {
-      appState.addGroup(result.name, result.members);
+      appState.addGroup(
+        result.name,
+        result.memberIds.length + 1,
+        memberIds: result.memberIds,
+        adminName: appState.userName,
+      );
     }
   }
 
@@ -408,10 +491,13 @@ class SplitScreen extends StatelessWidget {
             child: _GroupTile(
               group: group,
               currencySymbol: sym,
-              onTap: () => showAddExpenseSheet(
-                context,
-                appState,
-                startWithSplit: true,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => _GroupDetailScreen(
+                    appState: appState,
+                    group: group,
+                  ),
+                ),
               ),
             ),
           ),
@@ -618,6 +704,229 @@ class _GroupTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _GroupDetailScreen extends StatelessWidget {
+  const _GroupDetailScreen({
+    required this.appState,
+    required this.group,
+  });
+
+  final AppState appState;
+  final SplitGroup group;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: appState,
+      builder: (context, _) {
+        final palette = VelocePalette.of(context);
+        final sym = appState.currencySymbol;
+        final members = appState.friends
+            .where((f) => group.memberIds.contains(f.id))
+            .toList();
+        final groupExpenses = appState.expenses.where((e) {
+          if (!e.isSplit) return false;
+          if (group.memberIds.isEmpty) return true;
+          return e.splitFriendIds.any(group.memberIds.contains);
+        }).toList();
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Column(
+              children: [
+                Text(group.name),
+                Text(
+                  '${group.memberCount} members · Admin: ${group.adminName}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: palette.primaryText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              IconButton(
+                tooltip: 'Invite to group',
+                onPressed: () => appState.shareInvite(group.name),
+                icon: const Icon(Icons.share_rounded),
+              ),
+            ],
+          ),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: Column(
+                  children: [
+                    // Members strip (like WhatsApp group participants)
+                    SizedBox(
+                      height: 44,
+                      child: ListView(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: Chip(
+                              avatar: Icon(
+                                Icons.verified_user_rounded,
+                                size: 15,
+                                color: palette.primaryText,
+                              ),
+                              label: Text('${group.adminName} (Admin)'),
+                              backgroundColor: VeloceColors.electricMint
+                                  .withValues(alpha: 0.14),
+                              side: BorderSide.none,
+                              shape: const StadiumBorder(),
+                            ),
+                          ),
+                          ...members.map(
+                            (m) => Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: Chip(
+                                avatar: CircleAvatar(
+                                  backgroundColor: palette.surfaceHigh,
+                                  child: Text(
+                                    m.initials,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: palette.primaryText,
+                                    ),
+                                  ),
+                                ),
+                                label: Text(m.name),
+                                backgroundColor: palette.surfaceLow,
+                                side: BorderSide.none,
+                                shape: const StadiumBorder(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Group chat-style split ledger feed
+                    Expanded(
+                      child: groupExpenses.isEmpty
+                          ? Center(
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 28),
+                                child: Text(
+                                  'No group splits yet. Tap Add Group Expense below to split a bill with ${group.name}.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: palette.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : ListView.separated(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                              itemCount: groupExpenses.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 10),
+                              itemBuilder: (context, index) {
+                                final e = groupExpenses[index];
+                                return Align(
+                                  alignment: e.paidByMe
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
+                                  child: ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 320),
+                                    child: GlassCard(
+                                      padding: const EdgeInsets.all(14),
+                                      borderRadius: 18,
+                                      backgroundColor: e.paidByMe
+                                          ? VeloceColors.electricMint
+                                              .withValues(alpha: 0.14)
+                                          : palette.surfaceLow,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  e.title,
+                                                  style: TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: palette.onSurface,
+                                                  ),
+                                                ),
+                                              ),
+                                              Text(
+                                                formatCurrency(
+                                                  e.amount,
+                                                  symbol: sym,
+                                                ),
+                                                style: VeloceTheme.tabularNumber
+                                                    .copyWith(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: palette.primaryText,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Split ${e.totalParticipants} ways · ${formatCurrency(e.perPersonShare, symbol: sym)} each · ${formatRelativeDate(e.date)}',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: palette.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () => showAddExpenseSheet(
+                            context,
+                            appState,
+                            startWithSplit: true,
+                          ),
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('Add Group Expense'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: VeloceColors.electricMint,
+                            foregroundColor: VeloceColors.onPrimaryContainer,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: const StadiumBorder(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

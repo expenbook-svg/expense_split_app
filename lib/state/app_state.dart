@@ -656,6 +656,11 @@ class AppState extends ChangeNotifier {
             memberCount: (g['memberCount'] as num?)?.toInt() ?? 2,
             settledCount: (g['settledCount'] as num?)?.toInt() ?? 0,
             netBalance: (g['netBalance'] as num?)?.toDouble() ?? 0.0,
+            memberIds: (g['memberIds'] as List<dynamic>?)
+                    ?.map((e) => e.toString())
+                    .toList() ??
+                const [],
+            adminName: g['adminName']?.toString() ?? _userName,
           );
         }).toList();
       }
@@ -760,6 +765,8 @@ class AppState extends ChangeNotifier {
                   'memberCount': g.memberCount,
                   'settledCount': g.settledCount,
                   'netBalance': g.netBalance,
+                  'memberIds': g.memberIds,
+                  'adminName': g.adminName,
                 })
             .toList()),
       );
@@ -981,10 +988,20 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  void addGroup(String name, int memberCount) {
+  void addGroup(
+    String name,
+    int memberCount, {
+    List<String> memberIds = const [],
+    String? adminName,
+  }) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
-    final count = memberCount.clamp(2, 20);
+    final count = memberIds.isNotEmpty
+        ? memberIds.length + 1
+        : memberCount.clamp(2, 20);
+    final admin = (adminName != null && adminName.trim().isNotEmpty)
+        ? adminName.trim()
+        : _userName;
 
     _groups = [
       ..._groups,
@@ -995,6 +1012,8 @@ class AppState extends ChangeNotifier {
         memberCount: count,
         settledCount: 0,
         netBalance: 0,
+        memberIds: List.unmodifiable(memberIds),
+        adminName: admin,
       ),
     ];
     notifyListeners();
