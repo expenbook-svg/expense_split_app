@@ -171,11 +171,20 @@ class MainActivity : FlutterActivity() {
         thread {
             try {
                 val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-                val providers = listOf(
-                    LocationManager.GPS_PROVIDER,
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !lm.isLocationEnabled) {
+                    mainHandler.post { result.success("LOCATION_DISABLED") }
+                    return@thread
+                }
+
+                val providers = mutableListOf(
                     LocationManager.NETWORK_PROVIDER,
+                    LocationManager.GPS_PROVIDER,
                     LocationManager.PASSIVE_PROVIDER,
                 )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    providers.add(0, LocationManager.FUSED_PROVIDER)
+                }
+
                 var best: Location? = null
                 for (p in providers) {
                     val loc = runCatching { lm.getLastKnownLocation(p) }.getOrNull()
@@ -183,28 +192,33 @@ class MainActivity : FlutterActivity() {
                         best = loc
                     }
                 }
+
                 if (best == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    val activeProvider = when {
-                        lm.isProviderEnabled(LocationManager.FUSED_PROVIDER) ->
-                            LocationManager.FUSED_PROVIDER
-                        lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ->
-                            LocationManager.NETWORK_PROVIDER
-                        lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ->
-                            LocationManager.GPS_PROVIDER
-                        else -> null
+                    val enabled = providers.filter { p ->
+                        p != LocationManager.PASSIVE_PROVIDER &&
+                            runCatching { lm.isProviderEnabled(p) }.getOrDefault(false)
                     }
-                    if (activeProvider != null) {
+                    if (enabled.isNotEmpty()) {
                         val latch = CountDownLatch(1)
-                        lm.getCurrentLocation(
-                            activeProvider,
-                            null,
-                            mainExecutor,
-                            Consumer { loc ->
-                                if (loc != null) best = loc
-                                latch.countDown()
-                            },
-                        )
-                        latch.await(6, TimeUnit.SECONDS)
+                        val lock = Any()
+                        for (p in enabled) {
+                            runCatching {
+                                lm.getCurrentLocation(
+                                    p,
+                                    null,
+                                    mainExecutor,
+                                    Consumer { loc ->
+                                        if (loc != null) {
+                                            synchronized(lock) {
+                                                if (best == null) best = loc
+                                            }
+                                            latch.countDown()
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                        latch.await(8, TimeUnit.SECONDS)
                     }
                 }
                 if (best == null) {

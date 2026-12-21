@@ -171,17 +171,44 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       final label =
           await _nativeChannel.invokeMethod<String>('getCurrentLocation');
       if (!mounted) return;
-      if (label != null && label.trim().isNotEmpty) {
+      if (label == 'LOCATION_DISABLED') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Device Location (GPS) is off — turn it on or type place'),
+          ),
+        );
+      } else if (label != null && label.trim().isNotEmpty) {
         setState(() {
           _locationController.text = label.trim();
           _locationSuggestions = const [];
         });
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Current location unavailable — enter place manually'),
-          ),
-        );
+        // Fallback: approximate city via IP if GPS fix times out indoors.
+        try {
+          final res = await http
+              .get(Uri.parse('https://ipapi.co/json/'))
+              .timeout(const Duration(seconds: 4));
+          if (mounted && res.statusCode == 200) {
+            final data = jsonDecode(res.body) as Map<String, dynamic>;
+            final city = data['city']?.toString() ?? '';
+            final region = data['region']?.toString() ?? '';
+            final fallback = [city, region].where((s) => s.isNotEmpty).join(', ');
+            if (fallback.isNotEmpty) {
+              setState(() {
+                _locationController.text = fallback;
+                _locationSuggestions = const [];
+              });
+              return;
+            }
+          }
+        } catch (_) {}
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Current location unavailable — enter place manually'),
+            ),
+          );
+        }
       }
     } catch (_) {
       if (mounted) {
