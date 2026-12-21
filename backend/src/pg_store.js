@@ -64,6 +64,19 @@ export class PgStore {
         target_amount DOUBLE PRECISION NOT NULL DEFAULT 1000,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+
+      CREATE TABLE IF NOT EXISTS group_messages (
+        id TEXT PRIMARY KEY,
+        group_id TEXT NOT NULL,
+        sender_name TEXT NOT NULL,
+        text TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+
+      ALTER TABLE expenses ADD COLUMN IF NOT EXISTS group_id TEXT NOT NULL DEFAULT '';
+      ALTER TABLE expenses ADD COLUMN IF NOT EXISTS group_name TEXT NOT NULL DEFAULT '';
+      ALTER TABLE split_groups ADD COLUMN IF NOT EXISTS member_ids JSONB NOT NULL DEFAULT '[]'::jsonb;
+      ALTER TABLE split_groups ADD COLUMN IF NOT EXISTS admin_name TEXT NOT NULL DEFAULT 'You';
     `);
 
     const { rows: profileRows } = await this.pool.query('SELECT id FROM profiles LIMIT 1');
@@ -78,9 +91,9 @@ export class PgStore {
   async getState() {
     const [pRes, eRes, fRes, gRes, goalRes] = await Promise.all([
       this.pool.query('SELECT name, email, monthly_cap, currency_symbol, avatar_url FROM profiles WHERE id = $1', ['default']),
-      this.pool.query('SELECT id, title, amount, category, date, note, split_friend_ids, paid_by_me, receipt_url FROM expenses ORDER BY date DESC'),
+      this.pool.query('SELECT id, title, amount, category, date, note, split_friend_ids, paid_by_me, receipt_url, group_id, group_name FROM expenses ORDER BY date DESC'),
       this.pool.query('SELECT id, name, initials, net_balance, avatar_url FROM friends ORDER BY name ASC'),
-      this.pool.query('SELECT id, name, member_count, settled_count, net_balance FROM split_groups ORDER BY name ASC'),
+      this.pool.query('SELECT id, name, member_count, settled_count, net_balance, member_ids, admin_name FROM split_groups ORDER BY name ASC'),
       this.pool.query('SELECT id, title, saved_amount, target_amount FROM goals ORDER BY created_at DESC'),
     ]);
 
@@ -110,6 +123,8 @@ export class PgStore {
         splitFriendIds: Array.isArray(r.split_friend_ids) ? r.split_friend_ids : [],
         paidByMe: Boolean(r.paid_by_me),
         receiptUrl: r.receipt_url || '',
+        groupId: r.group_id || '',
+        groupName: r.group_name || '',
       })),
       friends: fRes.rows.map((r) => ({
         id: r.id,
@@ -124,6 +139,8 @@ export class PgStore {
         memberCount: Number(r.member_count),
         settledCount: Number(r.settled_count),
         netBalance: Number(r.net_balance),
+        memberIds: Array.isArray(r.member_ids) ? r.member_ids : [],
+        adminName: r.admin_name || 'You',
       })),
       goals: goalRes.rows.map((r) => ({
         id: r.id,
@@ -149,13 +166,13 @@ export class PgStore {
     return updated;
   }
 
-  async addExpense({ title, amount, category, note, splitFriendIds, paidByMe, receiptUrl = '' }) {
+  async addExpense({ title, amount, category, note, splitFriendIds, paidByMe, receiptUrl = '', groupId = '', groupName = '' }) {
     const id = `exp-${Date.now()}`;
     const date = new Date().toISOString();
     await this.pool.query(
-      `INSERT INTO expenses (id, title, amount, category, date, note, split_friend_ids, paid_by_me, receipt_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9)`,
-      [id, title, amount, category, date, note, JSON.stringify(splitFriendIds), paidByMe, receiptUrl],
+      `INSERT INTO expenses (id, title, amount, category, date, note, split_friend_ids, paid_by_me, receipt_url, group_id, group_name)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11)`,
+      [id, title, amount, category, date, note, JSON.stringify(splitFriendIds), paidByMe, receiptUrl, groupId, groupName],
     );
 
     if (splitFriendIds.length > 0) {
@@ -201,14 +218,47 @@ export class PgStore {
     };
   }
 
-  async addGroup({ name, memberCount }) {
-    const id = `g-${Date.now()}`;
+  async addGroup({ id: givenId, name, memberCount, memberIds = [], adminName = 'You' }) {
+    const id = givenId || `g-${Date.now()}`;
     await this.pool.query(
-      `INSERT INTO split_groups (id, name, member_count, settled_count, net_balance)
-       VALUES ($1, $2, $3, 0, 0)`,
-      [id, name, memberCount],
+      `INSERT INTO split_groups (id, name, member_count, settled_count, net_balance, member_ids, admin_name)
+       VALUES ($1, $2, $3, 0, 0, $4::jsonb, $5)
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, member_count = EXCLUDED.member_count, member_ids = EXCLUDED.member_ids`,
+      [id, name, memberCount, JSON.stringify(memberIds), adminName],
     );
-    return { id, name, memberCount, settledCount: 0, netBalance: 0 };
+    return { id, name, memberCount, settledCount: 0, netBalance: 0, memberIds, adminName };
+  }
+
+  async deleteGroup(id) {
+    const res = await this.pool.query('DELETE FROM split_groups WHERE id = $1', [id]);
+    await this.pool.query('DELETE FROM group_messages WHERE group_id = $1', [id]);
+    return res.rowCount > 0;
+  }
+
+  async getGroupMessages(groupId) {
+    const res = await this.pool.query(
+      `SELECT id, group_id, sender_name, text, created_at
+       FROM group_messages WHERE group_id = $1 ORDER BY created_at ASC`,
+      [groupId],
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      groupId: r.group_id,
+      senderName: r.sender_name,
+      text: r.text,
+      createdAt: new Date(r.created_at).toISOString(),
+    }));
+  }
+
+  async addGroupMessage({ groupId, senderName, text }) {
+    const id = `msg-${Date.now()}`;
+    const createdAt = new Date().toISOString();
+    await this.pool.query(
+      `INSERT INTO group_messages (id, group_id, sender_name, text, created_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [id, groupId, senderName, text, createdAt],
+    );
+    return { id, groupId, senderName, text, createdAt };
   }
 
   async registerUser({ name, email, desiredUsername }) {

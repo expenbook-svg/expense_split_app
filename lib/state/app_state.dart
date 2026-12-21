@@ -45,6 +45,7 @@ class AppState extends ChangeNotifier {
   late List<FriendBalance> _friends;
   late List<SplitGroup> _groups;
   List<SavingsGoal> _goals = [];
+  List<GroupChatMessage> _groupMessages = [];
   List<AppNotificationItem> _notifications = [];
   List<Map<String, dynamic>> _pendingSync = [];
   Map<String, String> _localReceiptCache = {};
@@ -107,6 +108,8 @@ class AppState extends ChangeNotifier {
   List<FriendBalance> get friends => List.unmodifiable(_friends);
   List<SplitGroup> get groups => List.unmodifiable(_groups);
   List<SavingsGoal> get goals => List.unmodifiable(_goals);
+  List<GroupChatMessage> messagesForGroup(String groupId) =>
+      _groupMessages.where((m) => m.groupId == groupId).toList();
   List<AppNotificationItem> get notifications =>
       List.unmodifiable(_notifications);
   int get unreadNotificationsCount =>
@@ -265,6 +268,14 @@ class AppState extends ChangeNotifier {
             op['name']?.toString() ?? '',
             (op['memberCount'] as num?)?.toInt() ?? 2,
           );
+        case 'delete_group':
+          ok = await apiClient.deleteGroup(op['id']?.toString() ?? '');
+        case 'group_message':
+          ok = await apiClient.sendGroupMessage(
+            op['groupId']?.toString() ?? '',
+            op['senderName']?.toString() ?? _userName,
+            op['text']?.toString() ?? '',
+          );
         case 'goal':
           ok = await apiClient.addGoal(
             op['title']?.toString() ?? '',
@@ -303,7 +314,7 @@ class AppState extends ChangeNotifier {
     }
 
     final rawExpenses = data['expenses'] as List<dynamic>?;
-    if (rawExpenses != null) {
+    if (rawExpenses != null && rawExpenses.isNotEmpty) {
       _expenses = rawExpenses.whereType<Map<String, dynamic>>().map((e) {
         final catName = e['category']?.toString() ?? 'other';
         final cat = ExpenseCategory.values.firstWhere(
@@ -323,6 +334,8 @@ class AppState extends ChangeNotifier {
               const [],
           paidByMe: e['paidByMe'] as bool? ?? true,
           receiptUrl: e['receiptUrl']?.toString() ?? '',
+          groupId: e['groupId']?.toString() ?? '',
+          groupName: e['groupName']?.toString() ?? '',
         );
       }).toList();
     }
@@ -339,9 +352,16 @@ class AppState extends ChangeNotifier {
       }).toList();
     }
 
+    final pendingDeletedGroupIds = _pendingSync
+        .where((op) => op['type'] == 'delete_group')
+        .map((op) => op['id']?.toString() ?? '')
+        .toSet();
     final rawGroups = data['groups'] as List<dynamic>?;
-    if (rawGroups != null && rawGroups.isNotEmpty) {
-      _groups = rawGroups.whereType<Map<String, dynamic>>().map((g) {
+    if (rawGroups != null) {
+      _groups = rawGroups
+          .whereType<Map<String, dynamic>>()
+          .where((g) => !pendingDeletedGroupIds.contains(g['id']?.toString()))
+          .map((g) {
         return SplitGroup(
           id: g['id']?.toString() ?? '',
           name: g['name']?.toString() ?? 'Group',
@@ -349,6 +369,11 @@ class AppState extends ChangeNotifier {
           memberCount: (g['memberCount'] as num?)?.toInt() ?? 2,
           settledCount: (g['settledCount'] as num?)?.toInt() ?? 0,
           netBalance: (g['netBalance'] as num?)?.toDouble() ?? 0.0,
+          memberIds: (g['memberIds'] as List<dynamic>?)
+                  ?.map((x) => x.toString())
+                  .toList() ??
+              const [],
+          adminName: g['adminName']?.toString() ?? _userName,
         );
       }).toList();
     }
@@ -565,6 +590,7 @@ class AppState extends ChangeNotifier {
   static const _categoryLimitsPrefKey = 'veloce_category_limits_json';
   static const _pendingSyncPrefKey = 'veloce_pending_sync_json';
   static const _receiptCachePrefKey = 'veloce_receipt_cache_json';
+  static const _groupMessagesPrefKey = 'veloce_group_messages_json';
 
   String localPathForReceipt(String receiptUrl) {
     final cached = _localReceiptCache[receiptUrl];
@@ -699,6 +725,21 @@ class AppState extends ChangeNotifier {
         final map = jsonDecode(rawCache) as Map<String, dynamic>;
         _localReceiptCache = map.map((k, v) => MapEntry(k, v.toString()));
       }
+
+      final rawMsgs = prefs.getString(_groupMessagesPrefKey);
+      if (rawMsgs != null && rawMsgs.isNotEmpty) {
+        final list = jsonDecode(rawMsgs) as List<dynamic>;
+        _groupMessages = list.whereType<Map<String, dynamic>>().map((m) {
+          return GroupChatMessage(
+            id: m['id']?.toString() ?? '',
+            groupId: m['groupId']?.toString() ?? '',
+            senderName: m['senderName']?.toString() ?? 'You',
+            text: m['text']?.toString() ?? '',
+            createdAt: DateTime.tryParse(m['createdAt']?.toString() ?? '') ??
+                DateTime.now(),
+          );
+        }).toList();
+      }
       notifyListeners();
     } catch (_) {
       // Ignore storage errors in tests or unsupported environments.
@@ -786,6 +827,18 @@ class AppState extends ChangeNotifier {
                   'title': g.title,
                   'savedAmount': g.savedAmount,
                   'targetAmount': g.targetAmount,
+                })
+            .toList()),
+      );
+      await prefs.setString(
+        _groupMessagesPrefKey,
+        jsonEncode(_groupMessages
+            .map((m) => {
+                  'id': m.id,
+                  'groupId': m.groupId,
+                  'senderName': m.senderName,
+                  'text': m.text,
+                  'createdAt': m.createdAt.toIso8601String(),
                 })
             .toList()),
       );
@@ -924,6 +977,8 @@ class AppState extends ChangeNotifier {
       splitFriendIds: expense.splitFriendIds,
       paidByMe: expense.paidByMe,
       receiptUrl: receiptUrl,
+      groupId: expense.groupId,
+      groupName: expense.groupName,
     );
     if (!ok) {
       await _enqueueSync({
@@ -1013,10 +1068,11 @@ class AppState extends ChangeNotifier {
         ? adminName.trim()
         : _userName;
 
+    final id = 'g-${DateTime.now().microsecondsSinceEpoch}';
     _groups = [
       ..._groups,
       SplitGroup(
-        id: 'g-${DateTime.now().microsecondsSinceEpoch}',
+        id: id,
         name: trimmed,
         icon: Icons.groups_rounded,
         memberCount: count,
@@ -1028,7 +1084,15 @@ class AppState extends ChangeNotifier {
     ];
     notifyListeners();
     _saveLocalData();
-    apiClient.addGroup(trimmed, count).then((ok) {
+    apiClient
+        .addGroup(
+      trimmed,
+      count,
+      id: id,
+      memberIds: memberIds,
+      adminName: admin,
+    )
+        .then((ok) {
       if (!ok) _enqueueSync({'type': 'group', 'name': trimmed, 'memberCount': count});
     });
   }
@@ -1048,8 +1112,39 @@ class AppState extends ChangeNotifier {
 
   void deleteGroup(String groupId) {
     _groups = _groups.where((g) => g.id != groupId).toList();
+    _groupMessages = _groupMessages.where((m) => m.groupId != groupId).toList();
     notifyListeners();
     _saveLocalData();
+    apiClient.deleteGroup(groupId).then((ok) {
+      if (!ok) _enqueueSync({'type': 'delete_group', 'id': groupId});
+    });
+  }
+
+  void sendGroupMessage(String groupId, String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    _groupMessages = [
+      ..._groupMessages,
+      GroupChatMessage(
+        id: 'msg-${DateTime.now().microsecondsSinceEpoch}',
+        groupId: groupId,
+        senderName: _userName,
+        text: trimmed,
+        createdAt: DateTime.now(),
+      ),
+    ];
+    notifyListeners();
+    _saveLocalData();
+    apiClient.sendGroupMessage(groupId, _userName, trimmed).then((ok) {
+      if (!ok) {
+        _enqueueSync({
+          'type': 'group_message',
+          'groupId': groupId,
+          'senderName': _userName,
+          'text': trimmed,
+        });
+      }
+    });
   }
 
   void addGoal(String title, double targetAmount) {
@@ -1125,6 +1220,22 @@ class AppState extends ChangeNotifier {
         .toList();
     notifyListeners();
   }
+}
+
+class GroupChatMessage {
+  const GroupChatMessage({
+    required this.id,
+    required this.groupId,
+    required this.senderName,
+    required this.text,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String groupId;
+  final String senderName;
+  final String text;
+  final DateTime createdAt;
 }
 
 class AppNotificationItem {

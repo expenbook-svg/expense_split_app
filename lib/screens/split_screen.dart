@@ -731,7 +731,7 @@ class _GroupTile extends StatelessWidget {
   }
 }
 
-class _GroupDetailScreen extends StatelessWidget {
+class _GroupDetailScreen extends StatefulWidget {
   const _GroupDetailScreen({
     required this.appState,
     required this.group,
@@ -741,7 +741,29 @@ class _GroupDetailScreen extends StatelessWidget {
   final SplitGroup group;
 
   @override
+  State<_GroupDetailScreen> createState() => _GroupDetailScreenState();
+}
+
+class _GroupDetailScreenState extends State<_GroupDetailScreen> {
+  final TextEditingController _msgController = TextEditingController();
+
+  @override
+  void dispose() {
+    _msgController.dispose();
+    super.dispose();
+  }
+
+  void _sendMessage(String groupId) {
+    final text = _msgController.text.trim();
+    if (text.isEmpty) return;
+    _msgController.clear();
+    widget.appState.sendGroupMessage(groupId, text);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final appState = widget.appState;
+    final group = widget.group;
     return ListenableBuilder(
       listenable: appState,
       builder: (context, _) {
@@ -760,6 +782,11 @@ class _GroupDetailScreen extends StatelessWidget {
           if (currentGroup.memberIds.isEmpty) return false;
           return e.splitFriendIds.every(currentGroup.memberIds.contains);
         }).toList();
+        final groupMessages = appState.messagesForGroup(currentGroup.id);
+        final timeline = <({DateTime at, dynamic item})>[
+          ...groupExpenses.map((e) => (at: e.date, item: e)),
+          ...groupMessages.map((m) => (at: m.createdAt, item: m)),
+        ]..sort((a, b) => a.at.compareTo(b.at));
 
         return Scaffold(
           appBar: AppBar(
@@ -888,15 +915,15 @@ class _GroupDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
 
-                    // Group chat-style split ledger feed
+                    // Group chat + split ledger feed
                     Expanded(
-                      child: groupExpenses.isEmpty
+                      child: timeline.isEmpty
                           ? Center(
                               child: Padding(
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 28),
                                 child: Text(
-                                  'No group splits yet. Tap Add Group Expense below to split a bill with ${group.name}.',
+                                  'No messages or splits yet. Send a message or tap + to add a group split in ${currentGroup.name}.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 13,
@@ -907,12 +934,57 @@ class _GroupDetailScreen extends StatelessWidget {
                             )
                           : ListView.separated(
                               padding:
-                                  const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                              itemCount: groupExpenses.length,
+                                  const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                              itemCount: timeline.length,
                               separatorBuilder: (_, _) =>
                                   const SizedBox(height: 10),
                               itemBuilder: (context, index) {
-                                final e = groupExpenses[index];
+                                final entry = timeline[index].item;
+                                if (entry is GroupChatMessage) {
+                                  final isMe =
+                                      entry.senderName == appState.userName;
+                                  return Align(
+                                    alignment: isMe
+                                        ? Alignment.centerRight
+                                        : Alignment.centerLeft,
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 300),
+                                      child: GlassCard(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 10,
+                                        ),
+                                        borderRadius: 18,
+                                        backgroundColor: isMe
+                                            ? palette.surfaceHigh
+                                            : palette.surfaceLow,
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              entry.text,
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                color: palette.onSurface,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              '${entry.senderName} · ${formatRelativeDate(entry.createdAt)}',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                color: palette.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }
+                                final e = entry;
                                 return Align(
                                   alignment: e.paidByMe
                                       ? Alignment.centerRight
@@ -977,27 +1049,53 @@ class _GroupDetailScreen extends StatelessWidget {
                     ),
 
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: () => showAddExpenseSheet(
-                            context,
-                            appState,
-                            startWithSplit: true,
-                            initialSplitFriendIds: currentGroup.memberIds,
-                            initialGroupId: currentGroup.id,
-                            initialGroupName: currentGroup.name,
+                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                      child: Row(
+                        children: [
+                          IconButton.filledTonal(
+                            tooltip: 'Add Group Expense',
+                            onPressed: () => showAddExpenseSheet(
+                              context,
+                              appState,
+                              startWithSplit: true,
+                              initialSplitFriendIds: currentGroup.memberIds,
+                              initialGroupId: currentGroup.id,
+                              initialGroupName: currentGroup.name,
+                            ),
+                            icon: const Icon(Icons.add_rounded),
+                            style: IconButton.styleFrom(
+                              backgroundColor: palette.surfaceHigh,
+                              foregroundColor: palette.primaryText,
+                            ),
                           ),
-                          icon: const Icon(Icons.add_rounded),
-                          label: const Text('Add Group Expense'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: VeloceColors.electricMint,
-                            foregroundColor: VeloceColors.onPrimaryContainer,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: const StadiumBorder(),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _msgController,
+                              textCapitalization: TextCapitalization.sentences,
+                              textInputAction: TextInputAction.send,
+                              onSubmitted: (_) =>
+                                  _sendMessage(currentGroup.id),
+                              decoration: InputDecoration(
+                                hintText: 'Message ${currentGroup.name}...',
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          IconButton.filled(
+                            tooltip: 'Send message',
+                            onPressed: () => _sendMessage(currentGroup.id),
+                            icon: const Icon(Icons.send_rounded, size: 18),
+                            style: IconButton.styleFrom(
+                              backgroundColor: VeloceColors.electricMint,
+                              foregroundColor: VeloceColors.onPrimaryContainer,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],

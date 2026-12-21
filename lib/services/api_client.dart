@@ -100,6 +100,8 @@ class ApiClient {
     required List<String> splitFriendIds,
     required bool paidByMe,
     String receiptUrl = '',
+    String groupId = '',
+    String groupName = '',
   }) {
     return _postOrPatch('POST', '/api/expenses', {
       'title': title,
@@ -109,6 +111,8 @@ class ApiClient {
       'splitFriendIds': splitFriendIds,
       'paidByMe': paidByMe,
       'receiptUrl': receiptUrl,
+      'groupId': groupId,
+      'groupName': groupName,
     });
   }
 
@@ -163,10 +167,46 @@ class ApiClient {
   Future<bool> addFriend(String name) =>
       _postOrPatch('POST', '/api/splits/friends', {'name': name});
 
-  Future<bool> addGroup(String name, int memberCount) => _postOrPatch(
+  Future<bool> addGroup(
+    String name,
+    int memberCount, {
+    String? id,
+    List<String> memberIds = const [],
+    String adminName = 'You',
+  }) =>
+      _postOrPatch(
         'POST',
         '/api/splits/groups',
-        {'name': name, 'memberCount': memberCount},
+        {
+          if (id != null && id.isNotEmpty) 'id': id,
+          'name': name,
+          'memberCount': memberCount,
+          'memberIds': memberIds,
+          'adminName': adminName,
+        },
+      );
+
+  Future<bool> deleteGroup(String id) async {
+    if (!isConfigured) return false;
+    try {
+      final res = await _client
+          .delete(Uri.parse('$_baseUrl/api/splits/groups/$id'))
+          .timeout(const Duration(seconds: 8));
+      return res.statusCode >= 200 && res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> sendGroupMessage(
+    String groupId,
+    String senderName,
+    String text,
+  ) =>
+      _postOrPatch(
+        'POST',
+        '/api/groups/$groupId/messages',
+        {'senderName': senderName, 'text': text},
       );
 
   Future<bool> addGoal(String title, double targetAmount) => _postOrPatch(

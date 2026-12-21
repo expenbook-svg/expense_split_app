@@ -99,8 +99,17 @@ app.get('/api/expenses', async (_req, res) => {
 });
 
 app.post('/api/expenses', async (req, res) => {
-  const { title, amount, category = 'other', note = '', splitFriendIds = [], paidByMe = true, receiptUrl = '' } =
-    req.body ?? {};
+  const {
+    title,
+    amount,
+    category = 'other',
+    note = '',
+    splitFriendIds = [],
+    paidByMe = true,
+    receiptUrl = '',
+    groupId = '',
+    groupName = '',
+  } = req.body ?? {};
 
   const numericAmount = Number(amount);
   if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
@@ -119,6 +128,8 @@ app.post('/api/expenses', async (req, res) => {
       splitFriendIds: friendIds,
       paidByMe: Boolean(paidByMe),
       receiptUrl: String(receiptUrl || ''),
+      groupId: String(groupId || ''),
+      groupName: String(groupName || ''),
     });
     return res.status(201).json(created);
   }
@@ -197,20 +208,62 @@ app.post('/api/splits/friends/:id/settle', async (req, res) => {
 });
 
 app.post('/api/splits/groups', async (req, res) => {
-  const { name, memberCount = 3 } = req.body ?? {};
+  const { id, name, memberCount = 3, memberIds = [], adminName = 'You' } = req.body ?? {};
   const trimmed = String(name || '').trim();
   if (!trimmed) return res.status(400).json({ error: 'Group name is required' });
   const count = Math.max(2, Math.min(20, Number(memberCount) || 3));
 
   if (pgStore) {
-    const group = await pgStore.addGroup({ name: trimmed, memberCount: count });
+    const group = await pgStore.addGroup({
+      id: id ? String(id) : undefined,
+      name: trimmed,
+      memberCount: count,
+      memberIds: Array.isArray(memberIds) ? memberIds : [],
+      adminName: String(adminName || 'You'),
+    });
     return res.status(201).json({ group });
   }
   const db = readDb();
-  const group = { id: `g-${Date.now()}`, name: trimmed, memberCount: count, settledCount: 0, netBalance: 0 };
+  const group = { id: id || `g-${Date.now()}`, name: trimmed, memberCount: count, settledCount: 0, netBalance: 0, memberIds, adminName };
   db.groups.push(group);
   writeDb(db);
   return res.status(201).json({ group });
+});
+
+app.delete('/api/splits/groups/:id', async (req, res) => {
+  if (pgStore) {
+    await pgStore.deleteGroup(req.params.id);
+    return res.json({ ok: true });
+  }
+  const db = readDb();
+  db.groups = (db.groups || []).filter((g) => g.id !== req.params.id);
+  writeDb(db);
+  return res.json({ ok: true });
+});
+
+app.get('/api/groups/:id/messages', async (req, res) => {
+  if (pgStore) {
+    const messages = await pgStore.getGroupMessages(req.params.id);
+    return res.json({ messages });
+  }
+  return res.json({ messages: [] });
+});
+
+app.post('/api/groups/:id/messages', async (req, res) => {
+  const { senderName = 'You', text } = req.body ?? {};
+  const trimmed = String(text || '').trim();
+  if (!trimmed) return res.status(400).json({ error: 'Message text is required' });
+  if (pgStore) {
+    const message = await pgStore.addGroupMessage({
+      groupId: req.params.id,
+      senderName: String(senderName),
+      text: trimmed,
+    });
+    return res.status(201).json({ message });
+  }
+  return res.status(201).json({
+    message: { id: `msg-${Date.now()}`, groupId: req.params.id, senderName, text: trimmed, createdAt: new Date().toISOString() },
+  });
 });
 
 app.post('/api/storage/upload', async (req, res) => {
