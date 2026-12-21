@@ -8,7 +8,7 @@ import 'package:expense_split_app/services/upi_capture_service.dart';
 import 'package:expense_split_app/state/app_state.dart';
 
 void main() {
-  testWidgets('Onboarding -> Skip -> Dashboard -> All Stitch tabs & Split',
+  testWidgets('Onboarding -> Skip -> Dashboard -> All tabs & Split',
       (WidgetTester tester) async {
     await tester.pumpWidget(ExpenseSplitApp());
 
@@ -31,11 +31,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Goals & Challenges'), findsOneWidget);
 
-    // Cards tab
-    await tester.tap(find.byIcon(Icons.credit_card_rounded));
-    await tester.pumpAndSettle();
-    expect(find.text('Cards & Wallets'), findsOneWidget);
-
     // Back to Home tab -> Split Bills & Groups
     await tester.tap(find.byIcon(Icons.home_rounded));
     await tester.pumpAndSettle();
@@ -50,7 +45,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView).first, const Offset(0, 200));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('MC'));
+    await tester.tap(find.text('US'));
     await tester.pumpAndSettle();
     expect(find.text('Profile & Settings'), findsOneWidget);
   });
@@ -88,23 +83,26 @@ void main() {
 
   test('AppState calculates split share and updates friend balance', () {
     final state = AppState();
-    final liamBefore =
-        state.friends.firstWhere((f) => f.id == 'f-liam').netBalance;
+    expect(state.expenses, isEmpty);
+    expect(state.friends, isEmpty);
+
+    state.addFriend('Liam');
+    final liamId = state.friends.first.id;
 
     state.addExpense(
       title: 'Team Lunch',
       amount: 60.0,
       category: ExpenseCategory.dining,
-      splitFriendIds: const ['f-liam'],
+      splitFriendIds: [liamId],
     );
 
     final liamAfter =
-        state.friends.firstWhere((f) => f.id == 'f-liam').netBalance;
-    expect(liamAfter - liamBefore, closeTo(30.0, 0.01));
+        state.friends.firstWhere((f) => f.id == liamId).netBalance;
+    expect(liamAfter, closeTo(30.0, 0.01));
 
-    state.settleFriend('f-liam');
+    state.settleFriend(liamId);
     final liamSettled =
-        state.friends.firstWhere((f) => f.id == 'f-liam').netBalance;
+        state.friends.firstWhere((f) => f.id == liamId).netBalance;
     expect(liamSettled, 0.0);
   });
 
@@ -124,9 +122,18 @@ TOTAL            \$11.75
     expect(parsed.suggestedCategory, ExpenseCategory.food);
   });
 
-  testWidgets('All 4 tabs clear the floating bottom nav bar when scrolled',
+  testWidgets('All 3 tabs clear the floating bottom nav bar when scrolled',
       (WidgetTester tester) async {
-    await tester.pumpWidget(ExpenseSplitApp(startAuthenticated: true));
+    final state = AppState();
+    state.addExpense(
+      title: 'Coffee',
+      amount: 6.50,
+      category: ExpenseCategory.food,
+    );
+
+    await tester.pumpWidget(
+      ExpenseSplitApp(appState: state, startAuthenticated: true),
+    );
     await tester.pumpAndSettle();
 
     final navTop = tester.getTopLeft(find.byTooltip('Add Expense')).dy;
@@ -135,7 +142,7 @@ TOTAL            \$11.75
     await tester.drag(find.byType(ListView).first, const Offset(0, -1000));
     await tester.pumpAndSettle();
     expect(
-      tester.getBottomLeft(find.text('SoHo Bistro Dinner')).dy,
+      tester.getBottomLeft(find.text('Coffee')).dy,
       lessThan(navTop),
     );
 
@@ -145,7 +152,7 @@ TOTAL            \$11.75
     await tester.drag(find.byType(ListView).first, const Offset(0, -1000));
     await tester.pumpAndSettle();
     expect(
-      tester.getBottomLeft(find.text('Equinox Digital')).dy,
+      tester.getBottomLeft(find.text('100%')).dy,
       lessThan(navTop),
     );
 
@@ -155,17 +162,7 @@ TOTAL            \$11.75
     await tester.drag(find.byType(ListView).first, const Offset(0, -1000));
     await tester.pumpAndSettle();
     expect(
-      tester.getBottomLeft(find.text('Coffee Budget Cap')).dy,
-      lessThan(navTop),
-    );
-
-    // 4. Cards tab last element
-    await tester.tap(find.byIcon(Icons.credit_card_rounded));
-    await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, -1000));
-    await tester.pumpAndSettle();
-    expect(
-      tester.getBottomLeft(find.text('Auto-Lock at Monthly Cap')).dy,
+      tester.getBottomLeft(find.text('No savings goals yet')).dy,
       lessThan(navTop),
     );
   });
@@ -179,7 +176,7 @@ TOTAL            \$11.75
     await tester.pumpAndSettle();
 
     // Open Profile & Settings
-    await tester.tap(find.text('MC'));
+    await tester.tap(find.text('US'));
     await tester.pumpAndSettle();
 
     // Change currency to INR (₹)
@@ -236,7 +233,7 @@ TOTAL            \$11.75
     expect(state.isDarkMode, isFalse);
 
     // Open Profile & Settings and toggle Dark Mode switch back on
-    await tester.tap(find.text('MC'));
+    await tester.tap(find.text('US'));
     await tester.pumpAndSettle();
     expect(find.text('Veloce Light'), findsOneWidget);
 

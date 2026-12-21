@@ -11,6 +11,17 @@ class FirebaseAuthService {
 
   FirebaseAuth? get _auth => isFirebaseReady ? FirebaseAuth.instance : null;
 
+  /// Returns the persisted signed-in Firebase user, if any.
+  ({String name, String email})? get currentUser {
+    final user = _auth?.currentUser;
+    if (user == null) return null;
+    final email = user.email ?? '';
+    final name = (user.displayName != null && user.displayName!.trim().isNotEmpty)
+        ? user.displayName!.trim()
+        : (email.isNotEmpty ? email.split('@').first : 'User');
+    return (name: name, email: email);
+  }
+
   static const String _webServerClientId =
       '1008034474381-897gffj5dv6l9kapnojlgknu8ro2luf5.apps.googleusercontent.com';
 

@@ -93,19 +93,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance),
       children: [
-        // Top Header (Drawer, Avatar -> Profile & Settings, Health Score, Theme Toggle, Notifications)
+        // Top Header (Avatar -> Profile & Settings, Health Score, Theme Toggle, Notifications)
         Row(
           children: [
-            IconButton(
-              tooltip: 'Quick Actions Drawer',
-              onPressed: () => Scaffold.of(context).openDrawer(),
-              icon: const Icon(Icons.menu_rounded, size: 20),
-              style: IconButton.styleFrom(
-                backgroundColor: palette.surfaceHigh,
-                foregroundColor: palette.onSurface,
-              ),
-            ),
-            const SizedBox(width: 8),
             InkWell(
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -520,11 +510,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ),
               Text(
-                'Dining 92%',
+                'View limits',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: palette.secondaryText,
+                  color: palette.primaryText,
                 ),
               ),
               const SizedBox(width: 4),

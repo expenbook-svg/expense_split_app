@@ -8,81 +8,9 @@ import '../services/push_notification_service.dart';
 /// Central in-memory state for expenses, monthly budget cap, and split balances.
 class AppState extends ChangeNotifier {
   AppState() {
-    final now = DateTime.now();
-    _expenses = [
-      Expense(
-        id: 'exp-1',
-        title: 'Blue Bottle Coffee',
-        amount: 7.45,
-        category: ExpenseCategory.food,
-        date: now.subtract(const Duration(hours: 2)),
-        note: 'Morning oat latte',
-      ),
-      Expense(
-        id: 'exp-2',
-        title: "Trader Joe's Market",
-        amount: 64.20,
-        category: ExpenseCategory.groceries,
-        date: now.subtract(const Duration(days: 1)),
-        note: 'Weekly groceries',
-      ),
-      Expense(
-        id: 'exp-3',
-        title: 'SoHo Bistro Dinner',
-        amount: 128.40,
-        category: ExpenseCategory.dining,
-        date: now.subtract(const Duration(days: 1, hours: 5)),
-        note: 'Split 3 ways with Liam & Noah',
-        splitFriendIds: const ['f-liam', 'f-noah'],
-      ),
-      Expense(
-        id: 'exp-4',
-        title: 'Uber City Ride',
-        amount: 22.80,
-        category: ExpenseCategory.travel,
-        date: now.subtract(const Duration(days: 2)),
-      ),
-    ];
-
-    _friends = [
-      const FriendBalance(
-        id: 'f-liam',
-        name: 'Liam',
-        initials: 'LM',
-        netBalance: 142.00,
-      ),
-      const FriendBalance(
-        id: 'f-zoe',
-        name: 'Zoe',
-        initials: 'ZK',
-        netBalance: -64.00,
-      ),
-      const FriendBalance(
-        id: 'f-noah',
-        name: 'Noah',
-        initials: 'NK',
-        netBalance: 106.50,
-      ),
-    ];
-
-    _groups = [
-      const SplitGroup(
-        id: 'g-trip',
-        name: 'Weekend Trip',
-        icon: Icons.cabin_rounded,
-        memberCount: 4,
-        settledCount: 3,
-        netBalance: 142.00,
-      ),
-      const SplitGroup(
-        id: 'g-flat',
-        name: 'Shared Flat',
-        icon: Icons.apartment_rounded,
-        memberCount: 3,
-        settledCount: 1,
-        netBalance: -64.00,
-      ),
-    ];
+    _expenses = [];
+    _friends = [];
+    _groups = [];
   }
 
   final ApiClient apiClient = ApiClient();
@@ -91,8 +19,8 @@ class AppState extends ChangeNotifier {
   bool _backendConnected = false;
 
   double _monthlyCap = 2400.00;
-  String _userName = 'Maya Chen';
-  String _userEmail = 'maya.chen@veloce.app';
+  String _userName = 'User';
+  String _userEmail = '';
   String _currencySymbol = '\$';
   bool _alertsEnabled = true;
   bool _biometricLock = false;
@@ -182,8 +110,16 @@ class AppState extends ChangeNotifier {
 
     final profile = data['profile'] as Map<String, dynamic>?;
     if (profile != null) {
-      _userName = (profile['name']?.toString() ?? _userName);
-      _userEmail = (profile['email']?.toString() ?? _userEmail);
+      if (_userEmail.isEmpty) {
+        final remoteName = profile['name']?.toString() ?? '';
+        final remoteEmail = profile['email']?.toString() ?? '';
+        if (remoteName.isNotEmpty && remoteName != 'Maya Chen') {
+          _userName = remoteName;
+        }
+        if (remoteEmail.isNotEmpty && remoteEmail != 'maya.chen@veloce.app') {
+          _userEmail = remoteEmail;
+        }
+      }
       final cap = (profile['monthlyCap'] as num?)?.toDouble();
       if (cap != null && cap > 0) _monthlyCap = cap;
       final sym = profile['currencySymbol']?.toString();
@@ -264,10 +200,21 @@ class AppState extends ChangeNotifier {
   }
 
   void signUp({required String name, required String email}) {
-    _userName = name.trim().isEmpty ? 'Alex Rivera' : name.trim();
+    _userName = name.trim().isEmpty ? 'User' : name.trim();
     _userEmail = email.trim();
     _isAuthenticated = true;
     _needsSmartSetup = true;
+    notifyListeners();
+    apiClient.signUp(_userName, _userEmail);
+  }
+
+  void restoreAuthSession() {
+    final user = firebaseAuth.currentUser;
+    if (user == null) return;
+    _userName = user.name;
+    _userEmail = user.email;
+    _isAuthenticated = true;
+    _needsSmartSetup = false;
     notifyListeners();
   }
 

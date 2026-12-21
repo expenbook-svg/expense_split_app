@@ -19,20 +19,14 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
   final AiCoachService _coachService = AiCoachService();
   final SpeechToText _speech = SpeechToText();
 
-  bool _weeklyCapSet = false;
   bool _isReplying = false;
   bool _isListening = false;
 
   final List<_CoachMessage> _messages = [
     const _CoachMessage(
-      isUser: true,
-      text: 'Analyze my week — where did most of my discretionary spend go?',
-    ),
-    const _CoachMessage(
       isUser: false,
       text:
-          'You spent \$462.10 this week—12% below your 4-week average. Dining peaked on Friday, while groceries stayed flat.',
-      showWeeklyBars: true,
+          'Hi! Ask me about your spending pace, remaining budget, or split balances.',
     ),
   ];
 
@@ -269,32 +263,6 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                                     color: VelocePalette.of(context).onSurface,
                                   ),
                                 ),
-                                if (msg.showWeeklyBars) ...[
-                                  const SizedBox(height: 14),
-                                  const _WeeklySpendBars(),
-                                  const SizedBox(height: 12),
-                                  OutlinedButton.icon(
-                                    onPressed: () => setState(
-                                      () => _weeklyCapSet = true,
-                                    ),
-                                    icon: Icon(
-                                      Icons.tune_rounded,
-                                      size: 16,
-                                    ),
-                                    label: Text(
-                                      _weeklyCapSet
-                                          ? 'Weekly Cap Set (\$450)'
-                                          : 'Set Weekly Cap (\$450)',
-                                    ),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: VelocePalette.of(context).primaryText,
-                                      side: const BorderSide(
-                                        color: VeloceColors.electricMint,
-                                      ),
-                                      shape: const StadiumBorder(),
-                                    ),
-                                  ),
-                                ],
                               ],
                             ),
                           ),
@@ -360,58 +328,8 @@ class _CoachMessage {
   const _CoachMessage({
     required this.isUser,
     required this.text,
-    this.showWeeklyBars = false,
   });
 
   final bool isUser;
   final String text;
-  final bool showWeeklyBars;
-}
-
-class _WeeklySpendBars extends StatelessWidget {
-  const _WeeklySpendBars();
-
-  static const _days = [
-    ('M', 0.35),
-    ('T', 0.55),
-    ('W', 0.42),
-    ('T', 0.48),
-    ('F', 0.92),
-    ('S', 0.68),
-    ('S', 0.40),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: _days
-          .map(
-            (d) => Column(
-              children: [
-                Container(
-                  width: 18,
-                  height: 48 * d.$2,
-                  decoration: BoxDecoration(
-                    color: d.$2 > 0.8
-                        ? VeloceColors.coral
-                        : VeloceColors.electricMint,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  d.$1,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: VelocePalette.of(context).onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          )
-          .toList(),
-    );
-  }
 }

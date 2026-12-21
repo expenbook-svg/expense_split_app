@@ -5,12 +5,9 @@ import '../theme/veloce_theme.dart';
 import 'add_expense_sheet.dart';
 import 'ai_coach_screen.dart';
 import 'analytics_screen.dart';
-import 'cards_screen.dart';
 import 'dashboard_screen.dart';
 import 'goals_screen.dart';
 import 'notifications_screen.dart';
-import 'profile_settings_screen.dart';
-import 'split_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.appState});
@@ -156,14 +153,9 @@ class _HomeShellState extends State<HomeShell> {
           ),
           AnalyticsScreen(appState: widget.appState),
           GoalsScreen(appState: widget.appState),
-          CardsScreen(appState: widget.appState),
         ];
 
         return Scaffold(
-          drawer: _QuickActionsDrawer(
-            appState: widget.appState,
-            onAction: _handleShortcutAction,
-          ),
           body: SafeArea(
             bottom: false,
             child: Center(
@@ -219,12 +211,6 @@ class _HomeShellState extends State<HomeShell> {
                       label: 'Goals',
                       selected: _currentIndex == 2,
                       onTap: () => _setTab(2),
-                    ),
-                    _NavPillItem(
-                      icon: Icons.credit_card_rounded,
-                      label: 'Cards',
-                      selected: _currentIndex == 3,
-                      onTap: () => _setTab(3),
                     ),
                     IconButton.filled(
                       tooltip: 'Add Expense',
@@ -295,144 +281,6 @@ class _NavPillItem extends StatelessWidget {
                 ),
               ),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickActionsDrawer extends StatelessWidget {
-  const _QuickActionsDrawer({
-    required this.appState,
-    required this.onAction,
-  });
-
-  final AppState appState;
-  final ValueChanged<String> onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = VelocePalette.of(context);
-    return Drawer(
-      backgroundColor: palette.background,
-      child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundColor: palette.surfaceHigh,
-                  child: Text(
-                    appState.userInitials,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: palette.primaryText,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        appState.userName,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: palette.onSurface,
-                        ),
-                      ),
-                      Text(
-                        appState.userEmail,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: palette.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Quick Actions',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: palette.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            ListTile(
-              leading: Icon(Icons.add_circle_outline_rounded, color: palette.primaryText),
-              title: const Text('Add Expense'),
-              onTap: () {
-                Navigator.of(context).pop();
-                onAction('add_expense');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.group_add_rounded, color: VeloceColors.amberGold),
-              title: const Text('Split Bill'),
-              onTap: () {
-                Navigator.of(context).pop();
-                onAction('split_bill');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.document_scanner_rounded, color: Color(0xFF70B5FF)),
-              title: const Text('Scan Receipt'),
-              onTap: () {
-                Navigator.of(context).pop();
-                onAction('scan_receipt');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.auto_awesome_rounded, color: VeloceColors.coral),
-              title: const Text('AI Coach'),
-              onTap: () {
-                Navigator.of(context).pop();
-                onAction('ai_coach');
-              },
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.groups_rounded),
-              title: const Text('Split Bills & Groups'),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: const Text('Split Bills & Groups')),
-                      body: SafeArea(
-                        child: ListenableBuilder(
-                          listenable: appState,
-                          builder: (_, _) => SplitScreen(appState: appState),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.settings_outlined),
-              title: const Text('Profile & Settings'),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ProfileSettingsScreen(appState: appState),
-                  ),
-                );
-              },
-            ),
           ],
         ),
       ),

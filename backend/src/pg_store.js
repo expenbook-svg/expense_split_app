@@ -54,44 +54,7 @@ export class PgStore {
     if (profileRows.length === 0) {
       await this.pool.query(
         `INSERT INTO profiles (id, name, email, monthly_cap, currency_symbol)
-         VALUES ('default', 'Maya Chen', 'maya.chen@veloce.app', 2400, '$')`,
-      );
-    }
-
-    const { rows: friendRows } = await this.pool.query('SELECT id FROM friends LIMIT 1');
-    if (friendRows.length === 0) {
-      await this.pool.query(
-        `INSERT INTO friends (id, name, initials, net_balance) VALUES
-         ('f-liam', 'Liam', 'LM', 142.0),
-         ('f-zoe', 'Zoe', 'ZK', -64.0),
-         ('f-noah', 'Noah', 'NK', 106.5)`,
-      );
-    }
-
-    const { rows: groupRows } = await this.pool.query('SELECT id FROM split_groups LIMIT 1');
-    if (groupRows.length === 0) {
-      await this.pool.query(
-        `INSERT INTO split_groups (id, name, member_count, settled_count, net_balance) VALUES
-         ('g-trip', 'Weekend Trip', 4, 3, 142.0),
-         ('g-flat', 'Shared Flat', 3, 1, -64.0)`,
-      );
-    }
-
-    const { rows: expRows } = await this.pool.query('SELECT id FROM expenses LIMIT 1');
-    if (expRows.length === 0) {
-      const now = Date.now();
-      await this.pool.query(
-        `INSERT INTO expenses (id, title, amount, category, date, note, split_friend_ids, paid_by_me) VALUES
-         ('exp-1', 'Blue Bottle Coffee', 7.45, 'food', $1, 'Morning oat latte', '[]'::jsonb, true),
-         ('exp-2', 'Trader Joe''s Market', 64.20, 'groceries', $2, 'Weekly groceries', '[]'::jsonb, true),
-         ('exp-3', 'SoHo Bistro Dinner', 128.40, 'dining', $3, 'Split 3 ways with Liam & Noah', '["f-liam","f-noah"]'::jsonb, true),
-         ('exp-4', 'Uber City Ride', 22.80, 'travel', $4, '', '[]'::jsonb, true)`,
-        [
-          new Date(now - 2 * 3600 * 1000).toISOString(),
-          new Date(now - 24 * 3600 * 1000).toISOString(),
-          new Date(now - 29 * 3600 * 1000).toISOString(),
-          new Date(now - 48 * 3600 * 1000).toISOString(),
-        ],
+         VALUES ('default', 'User', '', 2400, '$')`,
       );
     }
   }

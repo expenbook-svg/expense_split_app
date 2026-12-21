@@ -15,40 +15,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   static const _filters = ['All', 'Alerts', 'Bills', 'Streaks'];
 
-  static const _items = [
-    (
-      'Alerts',
-      'Dining Out at 92%',
-      'You have \$40.00 remaining in your monthly Dining Out budget.',
-      '18 mins ago',
-      Icons.warning_amber_rounded,
-      VeloceColors.coral,
-    ),
-    (
-      'Bills',
-      'Netflix 4K Renews Soon',
-      '\$22.99 will auto-debit from Chase ••4821 in 2 days.',
-      '2 hours ago',
-      Icons.event_available_rounded,
-      Color(0xFF70B5FF),
-    ),
-    (
-      'Alerts',
-      'Unusual Rideshare Spike',
-      'Tuesday travel spend was 24% higher than your weekly average.',
-      'Yesterday',
-      Icons.trending_up_rounded,
-      VeloceColors.coral,
-    ),
-    (
-      'Streaks',
-      '14-Day Streak Unlocked!',
-      'Two full weeks under your daily Safe-to-Spend cap. +100 pts earned.',
-      'Dec 2',
-      Icons.local_fire_department_rounded,
-      VeloceColors.amberGold,
-    ),
-  ];
+  static const List<(String, String, String, String, IconData, Color)> _items =
+      [];
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +74,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ),
                 const SizedBox(height: 12),
                 Expanded(
-                  child: ListView.separated(
+                  child: visible.isEmpty
+                      ? Center(
+                          child: Text(
+                            "You're all caught up — no alerts yet.",
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: VelocePalette.of(context).onSurfaceVariant,
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     itemCount: visible.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),

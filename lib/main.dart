@@ -10,13 +10,15 @@ import 'theme/veloce_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final appState = AppState();
   try {
     await Firebase.initializeApp();
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    appState.restoreAuthSession();
   } catch (_) {
     // Allows running on platforms/tests without Firebase native config.
   }
-  runApp(ExpenseSplitApp());
+  runApp(ExpenseSplitApp(appState: appState));
 }
 
 class ExpenseSplitApp extends StatelessWidget {
