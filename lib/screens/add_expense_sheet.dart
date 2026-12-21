@@ -73,7 +73,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
   late int _entryMode = widget.initialMode; // 0: Manual, 1: Scan, 2: Voice
   String _amountText = '0';
-  ExpenseCategory _selectedCategory = ExpenseCategory.food;
+  ExpenseCategory? _selectedCategory;
+  bool _categoryError = false;
   late bool _splitEnabled = widget.startWithSplit;
   final Set<String> _selectedFriendIds = {};
   bool _isScanning = false;
@@ -387,13 +388,21 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
   void _save() {
     if (_parsedAmount <= 0) return;
+    final category = _selectedCategory;
+    if (category == null) {
+      setState(() => _categoryError = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select a category')),
+      );
+      return;
+    }
 
     final note = _locationController.text.trim();
 
     widget.appState.addExpense(
       title: _titleController.text,
       amount: _parsedAmount,
-      category: _selectedCategory,
+      category: category,
       note: note,
       splitFriendIds:
           _splitEnabled ? _selectedFriendIds.toList() : [],
@@ -565,7 +574,22 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               ),
               const SizedBox(height: 12),
 
-              // Category chips
+              // Category chips (required)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  _categoryError
+                      ? 'Please select a category *'
+                      : 'Category *',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _categoryError
+                        ? VeloceColors.coral
+                        : VelocePalette.of(context).onSurfaceVariant,
+                  ),
+                ),
+              ),
               SizedBox(
                 height: 36,
                 child: ListView.separated(
@@ -577,8 +601,10 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                     final selected = category == _selectedCategory;
                     return ChoiceChip(
                       selected: selected,
-                      onSelected: (_) =>
-                          setState(() => _selectedCategory = category),
+                      onSelected: (_) => setState(() {
+                        _selectedCategory = category;
+                        _categoryError = false;
+                      }),
                       avatar: Icon(
                         category.icon,
                         size: 16,
