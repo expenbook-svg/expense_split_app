@@ -25,21 +25,18 @@ Future<void> showAddExpenseSheet(
   ExpenseCategory? initialCategory,
   String? initialReceiptPath,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: VelocePalette.of(context).surfaceLow,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (_) => AddExpenseSheet(
-      appState: appState,
-      startWithSplit: startWithSplit,
-      initialMode: initialMode,
-      initialAmount: initialAmount,
-      initialTitle: initialTitle,
-      initialCategory: initialCategory,
-      initialReceiptPath: initialReceiptPath,
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => AddExpenseSheet(
+        appState: appState,
+        startWithSplit: startWithSplit,
+        initialMode: initialMode,
+        initialAmount: initialAmount,
+        initialTitle: initialTitle,
+        initialCategory: initialCategory,
+        initialReceiptPath: initialReceiptPath,
+      ),
     ),
   );
 }
@@ -396,14 +393,18 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     final splitCount = _splitEnabled ? _selectedFriendIds.length + 1 : 1;
     final perPerson = splitCount > 1 ? _parsedAmount / splitCount : _parsedAmount;
 
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+    return Scaffold(
+      backgroundColor: VelocePalette.of(context).background,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 20 + bottomInset),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
               Row(
                 children: [
                   IconButton(
@@ -574,47 +575,37 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               ),
               const SizedBox(height: 10),
 
-              Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: TextField(
-                      controller: _titleController,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        hintText: 'Title (e.g. Brunch & coffee)',
-                        prefixIcon: Icon(Icons.edit_note_rounded, size: 18),
-                      ),
-                    ),
+              TextField(
+                controller: _titleController,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  hintText: 'Title (e.g. Brunch & coffee)',
+                  prefixIcon: Icon(Icons.edit_note_rounded, size: 20),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _locationController,
+                textCapitalization: TextCapitalization.words,
+                onChanged: _onLocationChanged,
+                decoration: InputDecoration(
+                  hintText: 'Place / Shop (optional)',
+                  prefixIcon:
+                      const Icon(Icons.location_on_outlined, size: 20),
+                  suffixIcon: IconButton(
+                    tooltip: 'Use current location',
+                    onPressed: _isLocating ? null : _grabCurrentLocation,
+                    icon: (_isLocating || _isSearchingLocation)
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Icon(Icons.my_location_rounded, size: 20),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 3,
-                    child: TextField(
-                      controller: _locationController,
-                      textCapitalization: TextCapitalization.words,
-                      onChanged: _onLocationChanged,
-                      decoration: InputDecoration(
-                        hintText: 'Place / Shop (optional)',
-                        prefixIcon:
-                            const Icon(Icons.location_on_outlined, size: 18),
-                        suffixIcon: IconButton(
-                          tooltip: 'Use current location',
-                          onPressed: _isLocating ? null : _grabCurrentLocation,
-                          icon: (_isLocating || _isSearchingLocation)
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.my_location_rounded, size: 18),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
               if (_locationSuggestions.isNotEmpty) ...[
                 const SizedBox(height: 8),
@@ -762,6 +753,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
           ),
         ),
       ),
+    ),
+    ),
     );
   }
 }
