@@ -332,11 +332,40 @@ class ProfileSettingsScreen extends StatelessWidget {
                                 CircleAvatar(
                                   radius: 34,
                                   backgroundColor: palette.surfaceHigh,
-                                  backgroundImage: appState.avatarUrl.isNotEmpty
-                                      ? NetworkImage(appState.avatarUrl)
-                                      : null,
                                   child: appState.avatarUrl.isNotEmpty
-                                      ? null
+                                      ? ClipOval(
+                                          child: Image.network(
+                                            appState.avatarUrl,
+                                            width: 68,
+                                            height: 68,
+                                            fit: BoxFit.cover,
+                                            loadingBuilder:
+                                                (context, child, progress) {
+                                              if (progress == null) return child;
+                                              return SizedBox(
+                                                width: 22,
+                                                height: 22,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 2.2,
+                                                  valueColor:
+                                                      AlwaysStoppedAnimation<
+                                                          Color>(
+                                                    palette.primaryText,
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                            errorBuilder: (_, _, _) => Text(
+                                              appState.userInitials,
+                                              style: TextStyle(
+                                                fontSize: 20,
+                                                fontWeight: FontWeight.w700,
+                                                color: palette.primaryText,
+                                              ),
+                                            ),
+                                          ),
+                                        )
                                       : Text(
                                           appState.userInitials,
                                           style: TextStyle(

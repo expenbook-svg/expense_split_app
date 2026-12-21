@@ -178,6 +178,21 @@ class ExpenseTile extends StatelessWidget {
                         ),
                       ),
                     ],
+                    if (expense.receiptUrl.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: VeloceColors.electricMint.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Icon(
+                          Icons.attach_file_rounded,
+                          size: 12,
+                          color: palette.primaryText,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 3),

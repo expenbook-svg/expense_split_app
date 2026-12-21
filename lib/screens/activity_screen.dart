@@ -5,6 +5,7 @@ import '../models/expense.dart';
 import '../state/app_state.dart';
 import '../theme/veloce_theme.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/veloce_loader.dart';
 
 class ActivityScreen extends StatefulWidget {
   const ActivityScreen({super.key, required this.appState});
@@ -357,6 +358,13 @@ class _ReceiptPreviewCard extends StatelessWidget {
                 height: 170,
                 width: double.infinity,
                 fit: BoxFit.cover,
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return const VeloceShimmerLoader(
+                    height: 170,
+                    label: 'Loading receipt...',
+                  );
+                },
                 errorBuilder: (_, _, _) => Container(
                   height: 90,
                   padding: const EdgeInsets.all(14),
@@ -397,7 +405,17 @@ class _ReceiptPreviewCard extends StatelessWidget {
               child: InteractiveViewer(
                 child: hasLocalFile
                     ? Image.file(File(localFallbackPath))
-                    : Image.network(resolvedUrl),
+                    : Image.network(
+                        resolvedUrl,
+                        loadingBuilder: (context, child, progress) {
+                          if (progress == null) return child;
+                          return const VeloceShimmerLoader(
+                            height: 220,
+                            width: 220,
+                            label: 'Loading receipt...',
+                          );
+                        },
+                      ),
               ),
             ),
           ),

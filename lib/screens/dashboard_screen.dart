@@ -346,11 +346,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: CircleAvatar(
                 radius: 22,
                 backgroundColor: palette.surfaceHigh,
-                backgroundImage: appState.avatarUrl.isNotEmpty
-                    ? NetworkImage(appState.avatarUrl)
-                    : null,
                 child: appState.avatarUrl.isNotEmpty
-                    ? null
+                    ? ClipOval(
+                        child: Image.network(
+                          appState.avatarUrl,
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+                            return SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  palette.primaryText,
+                                ),
+                              ),
+                            );
+                          },
+                          errorBuilder: (_, _, _) => Text(
+                            appState.userInitials,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: palette.primaryText,
+                            ),
+                          ),
+                        ),
+                      )
                     : Text(
                         appState.userInitials,
                         style: TextStyle(
