@@ -16,10 +16,10 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
   int _filter = 0; // 0: All, 1: Near Limit, 2: On Track
 
   final List<_CategoryBudgetItem> _budgets = [
-    _CategoryBudgetItem('Dining Out', 460, 500, Icons.restaurant_rounded),
-    _CategoryBudgetItem('Shopping', 328, 400, Icons.shopping_bag_rounded),
-    _CategoryBudgetItem('Groceries', 348, 600, Icons.shopping_cart_rounded),
-    _CategoryBudgetItem('Subscriptions', 149, 240, Icons.subscriptions_rounded),
+    _CategoryBudgetItem('Dining', 0, 500, Icons.restaurant_rounded),
+    _CategoryBudgetItem('Food & Drink', 0, 300, Icons.local_cafe_rounded),
+    _CategoryBudgetItem('Groceries', 0, 600, Icons.shopping_cart_rounded),
+    _CategoryBudgetItem('Travel', 0, 300, Icons.directions_car_rounded),
   ];
 
   Future<void> _addBudgetDialog() async {

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/expense.dart';
 import '../models/split_models.dart';
 import '../services/api_client.dart';
@@ -191,12 +192,13 @@ class AppState extends ChangeNotifier {
 
   void signIn({required String email}) {
     _userEmail = email.trim();
-    if (_userName.isEmpty) {
+    if (_userName.isEmpty || _userName == 'User') {
       _userName = email.split('@').first;
     }
     _isAuthenticated = true;
     _needsSmartSetup = false;
     notifyListeners();
+    _saveAuthSession();
   }
 
   void signUp({required String name, required String email}) {
@@ -205,6 +207,7 @@ class AppState extends ChangeNotifier {
     _isAuthenticated = true;
     _needsSmartSetup = true;
     notifyListeners();
+    _saveAuthSession();
     apiClient.signUp(_userName, _userEmail);
   }
 
@@ -216,6 +219,7 @@ class AppState extends ChangeNotifier {
     _isAuthenticated = true;
     _needsSmartSetup = false;
     notifyListeners();
+    _saveAuthSession();
   }
 
   void skipOnboarding() {
@@ -243,21 +247,87 @@ class AppState extends ChangeNotifier {
     _needsSmartSetup = false;
     firebaseAuth.signOut();
     notifyListeners();
+    _clearAuthSession();
   }
 
   void markUpiAccessPrompted() {
     _promptedUpiAccess = true;
   }
 
+  static const _themePrefKey = 'veloce_theme_mode';
+  static const _authPrefKey = 'veloce_is_authenticated';
+  static const _namePrefKey = 'veloce_user_name';
+  static const _emailPrefKey = 'veloce_user_email';
+
+  Future<void> loadPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedTheme = prefs.getString(_themePrefKey);
+      if (savedTheme == 'light') {
+        _themeMode = ThemeMode.light;
+      } else if (savedTheme == 'dark') {
+        _themeMode = ThemeMode.dark;
+      }
+      final savedAuth = prefs.getBool(_authPrefKey) ?? false;
+      if (savedAuth) {
+        _isAuthenticated = true;
+        _needsSmartSetup = false;
+        final savedName = prefs.getString(_namePrefKey);
+        final savedEmail = prefs.getString(_emailPrefKey);
+        if (savedName != null && savedName.isNotEmpty) _userName = savedName;
+        if (savedEmail != null && savedEmail.isNotEmpty) _userEmail = savedEmail;
+      }
+      notifyListeners();
+    } catch (_) {
+      // Ignore storage errors in tests or unsupported environments.
+    }
+  }
+
+  Future<void> _saveAuthSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_authPrefKey, true);
+      await prefs.setString(_namePrefKey, _userName);
+      await prefs.setString(_emailPrefKey, _userEmail);
+    } catch (_) {
+      // Ignore storage errors in tests or unsupported environments.
+    }
+  }
+
+  Future<void> _clearAuthSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_authPrefKey, false);
+      await prefs.remove(_namePrefKey);
+      await prefs.remove(_emailPrefKey);
+    } catch (_) {
+      // Ignore storage errors in tests or unsupported environments.
+    }
+  }
+
+  Future<void> _saveThemeMode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _themePrefKey,
+        _themeMode == ThemeMode.dark ? 'dark' : 'light',
+      );
+    } catch (_) {
+      // Ignore storage errors in tests or unsupported environments.
+    }
+  }
+
   void setDarkMode(bool isDark) {
     _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
     notifyListeners();
+    _saveThemeMode();
   }
 
   void toggleThemeMode() {
     _themeMode =
         _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
     notifyListeners();
+    _saveThemeMode();
   }
 
   void addExpense({

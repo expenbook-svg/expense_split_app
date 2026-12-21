@@ -25,17 +25,6 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  int _selectedTrendIndex = 3; // Dec 4 default
-
-  static const _trendDays = [
-    ('1', '\$210', '\$240', 0.25, 0.30),
-    ('2', '\$420', '\$495', 0.45, 0.52),
-    ('3', '\$690', '\$810', 0.68, 0.78),
-    ('4', '\$980', '\$1,115', 0.85, 0.96),
-    ('15', '\$1,380', '\$1,590', 0.72, 0.86),
-    ('30', '\$1,842', '\$2,095', 0.62, 0.76),
-  ];
-
   void _openAllTransactions(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -84,7 +73,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final recent = appState.expenses.take(3).toList();
     final remaining = appState.remainingBalance;
     final spentRatio = appState.spentRatio;
-    final trend = _trendDays[_selectedTrendIndex];
 
     final bottomClearance = MediaQuery.viewPaddingOf(context).bottom + 132;
 
@@ -315,121 +303,55 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         const SizedBox(height: 14),
 
-        // Spending Pace Card (Stitch Dashboard)
-        GlassCard(
-          padding: const EdgeInsets.all(16),
-          borderRadius: 20,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Spending Pace',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: palette.onSurface,
-                        ),
-                      ),
-                      Text(
-                        '12% under last month',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: palette.primaryText,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      const _LegendDot(color: VeloceColors.electricMint, label: 'Dec'),
-                      const SizedBox(width: 10),
-                      _LegendDot(
-                        color: palette.outline,
-                        label: 'Nov',
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Dec ${trend.$1}: ${trend.$2} vs ${trend.$3}',
-                style: VeloceTheme.tabularNumber.copyWith(
-                  fontSize: 12,
-                  color: palette.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: List.generate(_trendDays.length, (i) {
-                  final d = _trendDays[i];
-                  final selected = i == _selectedTrendIndex;
-                  return InkWell(
-                    onTap: () => setState(() => _selectedTrendIndex = i),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 4,
-                      ),
-                      child: Column(
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 42 * d.$4,
-                                decoration: BoxDecoration(
-                                  color: selected
-                                      ? VeloceColors.electricMint
-                                      : VeloceColors.electricMint
-                                          .withValues(alpha: 0.45),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                              const SizedBox(width: 3),
-                              Container(
-                                width: 8,
-                                height: 42 * d.$5,
-                                decoration: BoxDecoration(
-                                  color: palette.surfaceHighest,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                            ],
+        // Spending Pace Card (shown once user has expenses)
+        if (appState.expenses.isNotEmpty) ...[
+          GlassCard(
+            padding: const EdgeInsets.all(16),
+            borderRadius: 20,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Spending Pace',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: palette.onSurface,
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            d.$1,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight:
-                                  selected ? FontWeight.w700 : FontWeight.w500,
-                              color: selected
-                                  ? palette.primaryText
-                                  : palette.onSurfaceVariant,
-                            ),
+                        ),
+                        Text(
+                          '${(spentRatio * 100).round()}% of monthly cap used',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: spentRatio > 0.85
+                                ? palette.secondaryText
+                                : palette.primaryText,
+                            fontWeight: FontWeight.w600,
                           ),
-                        ],
+                        ),
+                      ],
+                    ),
+                    Text(
+                      formatCurrency(appState.totalSpent, symbol: sym),
+                      style: VeloceTheme.tabularNumber.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: palette.onSurface,
                       ),
                     ),
-                  );
-                }),
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
+          const SizedBox(height: 14),
+        ],
 
         // Quick Actions Row (exact Stitch labels: Scan Receipt, Split Bill, Add Expense, AI Insights)
         Row(
@@ -572,35 +494,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
           ),
-      ],
-    );
-  }
-}
-
-class _LegendDot extends StatelessWidget {
-  const _LegendDot({required this.color, required this.label});
-
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = VelocePalette.of(context);
-    return Row(
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: palette.onSurfaceVariant,
-          ),
-        ),
       ],
     );
   }

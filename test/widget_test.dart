@@ -19,7 +19,7 @@ void main() {
 
     // Dashboard screen
     expect(find.text('Safe-to-Spend'), findsOneWidget);
-    expect(find.text('Spending Pace'), findsOneWidget);
+    expect(find.text('View limits'), findsOneWidget);
 
     // Analytics tab
     await tester.tap(find.byIcon(Icons.bar_chart_rounded));

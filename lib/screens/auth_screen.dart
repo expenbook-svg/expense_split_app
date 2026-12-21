@@ -255,8 +255,8 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: _isLoading ? null : _signInWithGoogle,
-                      icon: const Icon(Icons.g_mobiledata_rounded, size: 24),
-                      label: const Text('Continue with Google (Gmail SSO)'),
+                      icon: const _GoogleLogo(size: 20),
+                      label: const Text('Continue with Google'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: VelocePalette.of(context).onSurface,
                         side: BorderSide(
@@ -290,6 +290,66 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
     );
   }
+}
+
+class _GoogleLogo extends StatelessWidget {
+  const _GoogleLogo({this.size = 20});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _GoogleLogoPainter()),
+    );
+  }
+}
+
+class _GoogleLogoPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24.0;
+    final center = Offset(12 * s, 12 * s);
+    final radius = 9.5 * s;
+    final stroke = 3.8 * s;
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    // Top-right / top red arc
+    paint.color = const Color(0xFFEA4335);
+    canvas.drawArc(rect, -2.50, 1.85, false, paint);
+
+    // Left yellow arc
+    paint.color = const Color(0xFFFBBC05);
+    canvas.drawArc(rect, 2.50, 1.28, false, paint);
+
+    // Bottom green arc
+    paint.color = const Color(0xFF34A853);
+    canvas.drawArc(rect, 0.72, 1.78, false, paint);
+
+    // Right blue arc
+    paint.color = const Color(0xFF4285F4);
+    canvas.drawArc(rect, -0.10, 0.85, false, paint);
+
+    // Horizontal blue bar of the 'G'
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..style = PaintingStyle.fill;
+    canvas.drawRect(
+      Rect.fromLTWH(12 * s, 10.2 * s, 11.2 * s, 3.6 * s),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _ModeTab extends StatelessWidget {

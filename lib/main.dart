@@ -11,6 +11,7 @@ import 'theme/veloce_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final appState = AppState();
+  await appState.loadPreferences();
   try {
     await Firebase.initializeApp();
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
