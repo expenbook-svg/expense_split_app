@@ -9,24 +9,28 @@ class FriendBalance {
     required this.name,
     required this.initials,
     required this.netBalance,
+    this.avatarUrl = '',
   });
 
   final String id;
   final String name;
   final String initials;
   final double netBalance;
+  final String avatarUrl;
 
   FriendBalance copyWith({
     String? id,
     String? name,
     String? initials,
     double? netBalance,
+    String? avatarUrl,
   }) {
     return FriendBalance(
       id: id ?? this.id,
       name: name ?? this.name,
       initials: initials ?? this.initials,
       netBalance: netBalance ?? this.netBalance,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
     );
   }
 }

@@ -348,6 +348,7 @@ class AppState extends ChangeNotifier {
           name: f['name']?.toString() ?? 'Friend',
           initials: f['initials']?.toString() ?? 'FR',
           netBalance: (f['netBalance'] as num?)?.toDouble() ?? 0.0,
+          avatarUrl: f['avatarUrl']?.toString() ?? '',
         );
       }).toList();
     }
@@ -669,6 +670,7 @@ class AppState extends ChangeNotifier {
             name: f['name']?.toString() ?? 'Friend',
             initials: f['initials']?.toString() ?? 'FR',
             netBalance: (f['netBalance'] as num?)?.toDouble() ?? 0.0,
+            avatarUrl: f['avatarUrl']?.toString() ?? '',
           );
         }).toList();
       }
@@ -798,6 +800,7 @@ class AppState extends ChangeNotifier {
                   'name': f.name,
                   'initials': f.initials,
                   'netBalance': f.netBalance,
+                  'avatarUrl': f.avatarUrl,
                 })
             .toList()),
       );
@@ -1051,6 +1054,27 @@ class AppState extends ChangeNotifier {
     apiClient.addFriend(trimmed).then((ok) {
       if (!ok) _enqueueSync({'type': 'friend', 'name': trimmed});
     });
+  }
+
+  Future<void> setFriendAvatar(String friendId, String localFilePath) async {
+    if (localFilePath.isEmpty) return;
+    _friends = _friends
+        .map((f) => f.id == friendId ? f.copyWith(avatarUrl: localFilePath) : f)
+        .toList();
+    notifyListeners();
+    _saveLocalData();
+    final remoteUrl = await apiClient.uploadAvatar(localFilePath);
+    if (remoteUrl.isNotEmpty) {
+      _localReceiptCache = {
+        ..._localReceiptCache,
+        remoteUrl: localFilePath,
+      };
+      _friends = _friends
+          .map((f) => f.id == friendId ? f.copyWith(avatarUrl: remoteUrl) : f)
+          .toList();
+      notifyListeners();
+      _saveLocalData();
+    }
   }
 
   void addGroup(
