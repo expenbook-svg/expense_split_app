@@ -134,7 +134,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
               ],
               if (expense.receiptUrl.isNotEmpty) ...[
                 const SizedBox(height: 14),
-                _ReceiptPreviewCard(receiptUrl: expense.receiptUrl),
+                _ReceiptPreviewCard(
+                  receiptUrl: expense.receiptUrl,
+                  localFallbackPath:
+                      widget.appState.localPathForReceipt(expense.receiptUrl),
+                ),
               ],
               const SizedBox(height: 20),
               SizedBox(
@@ -313,49 +317,69 @@ class _FilterPill extends StatelessWidget {
 }
 
 class _ReceiptPreviewCard extends StatelessWidget {
-  const _ReceiptPreviewCard({required this.receiptUrl});
+  const _ReceiptPreviewCard({
+    required this.receiptUrl,
+    this.localFallbackPath = '',
+  });
 
   final String receiptUrl;
+  final String localFallbackPath;
+
+  String _resolveRemoteUrl(String url) {
+    const legacyMarker = '/storage/v1/object/authenticated/receipts/';
+    final idx = url.indexOf(legacyMarker);
+    if (idx != -1) {
+      final path = url.substring(idx + legacyMarker.length);
+      return 'https://expense-split-backend-3h5w.onrender.com/api/storage/receipt?path=${Uri.encodeComponent(path)}';
+    }
+    return url;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isRemote = receiptUrl.startsWith('http');
-    final imageWidget = isRemote
-        ? Image.network(
-            receiptUrl,
+    final hasLocalFile = !kIsWeb &&
+        localFallbackPath.isNotEmpty &&
+        !localFallbackPath.startsWith('http') &&
+        File(localFallbackPath).existsSync();
+    final resolvedUrl = _resolveRemoteUrl(receiptUrl);
+    final isRemote = !hasLocalFile && resolvedUrl.startsWith('http');
+
+    final imageWidget = hasLocalFile
+        ? Image.file(
+            File(localFallbackPath),
             height: 170,
             width: double.infinity,
             fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => Container(
-              height: 90,
-              padding: const EdgeInsets.all(14),
-              color: VelocePalette.of(context).surfaceHigh,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.cloud_off_rounded,
-                    size: 20,
-                    color: VelocePalette.of(context).onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Receipt saved online — connect to view',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: VelocePalette.of(context).onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           )
-        : (!kIsWeb && File(receiptUrl).existsSync()
-            ? Image.file(
-                File(receiptUrl),
+        : (isRemote
+            ? Image.network(
+                resolvedUrl,
                 height: 170,
                 width: double.infinity,
                 fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  height: 90,
+                  padding: const EdgeInsets.all(14),
+                  color: VelocePalette.of(context).surfaceHigh,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.cloud_off_rounded,
+                        size: 20,
+                        color: VelocePalette.of(context).onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Receipt saved online — connect to view',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: VelocePalette.of(context).onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               )
             : const SizedBox.shrink());
 
@@ -371,9 +395,9 @@ class _ReceiptPreviewCard extends StatelessWidget {
             ),
             body: Center(
               child: InteractiveViewer(
-                child: isRemote
-                    ? Image.network(receiptUrl)
-                    : Image.file(File(receiptUrl)),
+                child: hasLocalFile
+                    ? Image.file(File(localFallbackPath))
+                    : Image.network(resolvedUrl),
               ),
             ),
           ),

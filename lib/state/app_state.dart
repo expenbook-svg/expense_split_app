@@ -46,6 +46,7 @@ class AppState extends ChangeNotifier {
   late List<SplitGroup> _groups;
   List<SavingsGoal> _goals = [];
   List<Map<String, dynamic>> _pendingSync = [];
+  Map<String, String> _localReceiptCache = {};
   Map<String, double> _categoryLimits = {
     'Dining': 500,
     'Food & Drink': 300,
@@ -558,6 +559,13 @@ class AppState extends ChangeNotifier {
   static const _goalsPrefKey = 'veloce_goals_json';
   static const _categoryLimitsPrefKey = 'veloce_category_limits_json';
   static const _pendingSyncPrefKey = 'veloce_pending_sync_json';
+  static const _receiptCachePrefKey = 'veloce_receipt_cache_json';
+
+  String localPathForReceipt(String receiptUrl) {
+    final cached = _localReceiptCache[receiptUrl];
+    if (cached != null && cached.isNotEmpty) return cached;
+    return receiptUrl;
+  }
 
   Future<void> loadPreferences() async {
     try {
@@ -672,6 +680,12 @@ class AppState extends ChangeNotifier {
       if (rawPending != null && rawPending.isNotEmpty) {
         final list = jsonDecode(rawPending) as List<dynamic>;
         _pendingSync = list.whereType<Map<String, dynamic>>().toList();
+      }
+
+      final rawCache = prefs.getString(_receiptCachePrefKey);
+      if (rawCache != null && rawCache.isNotEmpty) {
+        final map = jsonDecode(rawCache) as Map<String, dynamic>;
+        _localReceiptCache = map.map((k, v) => MapEntry(k, v.toString()));
       }
       notifyListeners();
     } catch (_) {
@@ -835,6 +849,17 @@ class AppState extends ChangeNotifier {
     if (localReceiptPath.isNotEmpty) {
       receiptUrl = await apiClient.uploadReceipt(localReceiptPath);
       if (receiptUrl.isNotEmpty) {
+        _localReceiptCache = {
+          ..._localReceiptCache,
+          receiptUrl: localReceiptPath,
+        };
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(
+            _receiptCachePrefKey,
+            jsonEncode(_localReceiptCache),
+          );
+        } catch (_) {}
         _expenses = _expenses.map((e) {
           if (e.id != expense.id) return e;
           return Expense(
