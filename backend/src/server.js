@@ -258,8 +258,32 @@ app.post('/api/storage/upload', async (req, res) => {
     }
     const publicUrl = bucket === 'avatars'
       ? `${supabaseUrl}/storage/v1/object/public/avatars/${objectPath}`
-      : `${supabaseUrl}/storage/v1/object/authenticated/receipts/${objectPath}`;
+      : `https://expense-split-backend-3h5w.onrender.com/api/storage/receipt?path=${encodeURIComponent(objectPath)}`;
     return res.status(201).json({ bucket, path: objectPath, publicUrl });
+  } catch (err) {
+    return res.status(502).json({ error: String(err) });
+  }
+});
+
+app.get('/api/storage/receipt', async (req, res) => {
+  const objectPath = String(req.query.path || '').trim();
+  if (!objectPath) return res.status(400).json({ error: 'path is required' });
+  const supabaseUrl = process.env.SUPABASE_URL || 'https://hmixsbizskmduydkqadu.supabase.co';
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) return res.status(503).json({ error: 'Storage key not configured' });
+
+  try {
+    const upstream = await fetch(`${supabaseUrl}/storage/v1/object/receipts/${objectPath}`, {
+      headers: {
+        apikey: serviceKey,
+        ...(serviceKey.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${serviceKey}` }),
+      },
+    });
+    if (!upstream.ok) return res.status(upstream.status).end();
+    res.setHeader('Content-Type', upstream.headers.get('content-type') || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    return res.send(buf);
   } catch (err) {
     return res.status(502).json({ error: String(err) });
   }

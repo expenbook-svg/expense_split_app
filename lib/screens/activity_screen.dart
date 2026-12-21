@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import '../models/expense.dart';
 import '../state/app_state.dart';
@@ -129,6 +131,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   expense.note,
                   style: TextStyle(color: VelocePalette.of(context).onSurfaceVariant),
                 ),
+              ],
+              if (expense.receiptUrl.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                _ReceiptPreviewCard(receiptUrl: expense.receiptUrl),
               ],
               const SizedBox(height: 20),
               SizedBox(
@@ -302,6 +308,59 @@ class _FilterPill extends StatelessWidget {
       ),
       side: BorderSide.none,
       shape: const StadiumBorder(),
+    );
+  }
+}
+
+class _ReceiptPreviewCard extends StatelessWidget {
+  const _ReceiptPreviewCard({required this.receiptUrl});
+
+  final String receiptUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final isRemote = receiptUrl.startsWith('http');
+    final imageWidget = isRemote
+        ? Image.network(
+            receiptUrl,
+            height: 170,
+            width: double.infinity,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          )
+        : (!kIsWeb && File(receiptUrl).existsSync()
+            ? Image.file(
+                File(receiptUrl),
+                height: 170,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              )
+            : const SizedBox.shrink());
+
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            backgroundColor: Colors.black,
+            appBar: AppBar(
+              backgroundColor: Colors.black,
+              foregroundColor: Colors.white,
+              title: const Text('Attached Receipt'),
+            ),
+            body: Center(
+              child: InteractiveViewer(
+                child: isRemote
+                    ? Image.network(receiptUrl)
+                    : Image.file(File(receiptUrl)),
+              ),
+            ),
+          ),
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: imageWidget,
+      ),
     );
   }
 }

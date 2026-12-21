@@ -740,6 +740,7 @@ class AppState extends ChangeNotifier {
       note: note.trim(),
       splitFriendIds: List.unmodifiable(splitFriendIds),
       paidByMe: paidByMe,
+      receiptUrl: localReceiptPath,
     );
 
     _expenses = [expense, ..._expenses];
@@ -766,6 +767,24 @@ class AppState extends ChangeNotifier {
     String receiptUrl = '';
     if (localReceiptPath.isNotEmpty) {
       receiptUrl = await apiClient.uploadReceipt(localReceiptPath);
+      if (receiptUrl.isNotEmpty) {
+        _expenses = _expenses.map((e) {
+          if (e.id != expense.id) return e;
+          return Expense(
+            id: e.id,
+            title: e.title,
+            amount: e.amount,
+            category: e.category,
+            date: e.date,
+            note: e.note,
+            splitFriendIds: e.splitFriendIds,
+            paidByMe: e.paidByMe,
+            receiptUrl: receiptUrl,
+          );
+        }).toList();
+        notifyListeners();
+        _saveLocalData();
+      }
     }
     await apiClient.createExpense(
       title: expense.title,
