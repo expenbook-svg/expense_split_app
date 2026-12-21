@@ -4,6 +4,7 @@ import '../services/ai_coach_service.dart';
 import '../state/app_state.dart';
 import '../theme/veloce_theme.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/managed_dialog.dart';
 
 class AiCoachScreen extends StatefulWidget {
   const AiCoachScreen({super.key, required this.appState});
@@ -47,34 +48,36 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
     final controller = TextEditingController(text: _coachService.activeApiKey);
     final saved = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: VeloceColors.surface,
-        title: Text('Gemini API Key'),
-        content: TextField(
-          controller: controller,
-          obscureText: true,
-          decoration: const InputDecoration(
-            hintText: 'Paste your Gemini API key',
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            style: FilledButton.styleFrom(
-              backgroundColor: VeloceColors.electricMint,
-              foregroundColor: VeloceColors.onPrimaryContainer,
+      builder: (context) => ManagedDialog(
+        controllers: [controller],
+        builder: (context) => AlertDialog(
+          backgroundColor: VelocePalette.of(context).surface,
+          title: const Text('Gemini API Key'),
+          content: TextField(
+            controller: controller,
+            obscureText: true,
+            decoration: const InputDecoration(
+              hintText: 'Paste your Gemini API key',
             ),
-            child: Text('Save'),
+            autofocus: true,
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(controller.text),
+              style: FilledButton.styleFrom(
+                backgroundColor: VeloceColors.electricMint,
+                foregroundColor: VeloceColors.onPrimaryContainer,
+              ),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
       ),
     );
-    controller.dispose();
     if (saved != null && mounted) {
       setState(() => _coachService.setApiKey(saved));
       ScaffoldMessenger.of(context).showSnackBar(

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../state/app_state.dart';
 import '../theme/veloce_theme.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/managed_dialog.dart';
 
 class CategoryBudgetsScreen extends StatefulWidget {
   const CategoryBudgetsScreen({super.key, required this.appState});
@@ -25,59 +26,66 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
   Future<void> _addBudgetDialog() async {
     final nameController = TextEditingController();
     final limitController = TextEditingController(text: '300');
-    final added = await showDialog<bool>(
+    final result = await showDialog<({String name, double limit})>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: VeloceColors.surface,
-        title: Text('Add Budget Cap'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(hintText: 'Category name'),
-              autofocus: true,
+      builder: (context) => ManagedDialog(
+        controllers: [nameController, limitController],
+        builder: (context) => AlertDialog(
+          backgroundColor: VelocePalette.of(context).surface,
+          title: const Text('Add Budget Cap'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(hintText: 'Category name'),
+                autofocus: true,
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: limitController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  prefixText: '${widget.appState.currencySymbol} ',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: limitController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(prefixText: '\$ '),
+            FilledButton(
+              onPressed: () {
+                final name = nameController.text.trim();
+                final limit =
+                    double.tryParse(limitController.text.trim()) ?? 300;
+                Navigator.of(context).pop((name: name, limit: limit));
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: VeloceColors.electricMint,
+                foregroundColor: VeloceColors.onPrimaryContainer,
+              ),
+              child: const Text('Add'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: VeloceColors.electricMint,
-              foregroundColor: VeloceColors.onPrimaryContainer,
-            ),
-            child: Text('Add'),
-          ),
-        ],
       ),
     );
-    if (added == true && nameController.text.trim().isNotEmpty) {
-      final limit = double.tryParse(limitController.text.trim()) ?? 300;
+    if (result != null && result.name.isNotEmpty) {
       setState(() {
         _budgets.add(
           _CategoryBudgetItem(
-            nameController.text.trim(),
+            result.name,
             0,
-            limit,
+            result.limit,
             Icons.category_rounded,
           ),
         );
       });
     }
-    nameController.dispose();
-    limitController.dispose();
   }
 
   @override

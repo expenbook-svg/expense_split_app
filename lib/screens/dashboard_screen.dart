@@ -412,7 +412,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           borderRadius: 16,
-          backgroundColor: VeloceColors.surfaceLow,
+          backgroundColor: palette.surfaceLow,
           child: Row(
             children: [
               Icon(

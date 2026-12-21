@@ -103,7 +103,7 @@ class _HomeShellState extends State<HomeShell> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: VeloceColors.surface,
+        backgroundColor: VelocePalette.of(context).surface,
         title: const Text('Enable Auto-Capture UPI?'),
         content: const Text(
           'Grant Notification Access once so Expense & Split can automatically capture payments from PhonePe, GPay, and Paytm.',

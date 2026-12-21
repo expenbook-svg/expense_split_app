@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../state/app_state.dart';
 import '../theme/veloce_theme.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/managed_dialog.dart';
 
 class GoalsScreen extends StatefulWidget {
   const GoalsScreen({super.key, required this.appState});
@@ -21,63 +22,69 @@ class _GoalsScreenState extends State<GoalsScreen> {
   Future<void> _addBucketDialog() async {
     final nameController = TextEditingController();
     final targetController = TextEditingController(text: '1000');
-    final created = await showDialog<bool>(
+    final result = await showDialog<({String name, double target})>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: VelocePalette.of(context).surface,
-        title: const Text('New Savings Goal'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(hintText: 'Goal name (e.g. Trip)'),
-              autofocus: true,
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: targetController,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                prefixText: '${widget.appState.currencySymbol} ',
-                labelText: 'Target Amount',
+      builder: (context) => ManagedDialog(
+        controllers: [nameController, targetController],
+        builder: (context) => AlertDialog(
+          backgroundColor: VelocePalette.of(context).surface,
+          title: const Text('New Savings Goal'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration:
+                    const InputDecoration(hintText: 'Goal name (e.g. Trip)'),
+                autofocus: true,
               ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: targetController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  prefixText: '${widget.appState.currencySymbol} ',
+                  labelText: 'Target Amount',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final name = nameController.text.trim();
+                final target =
+                    double.tryParse(targetController.text.trim()) ?? 1000;
+                Navigator.of(context).pop((name: name, target: target));
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: VeloceColors.electricMint,
+                foregroundColor: VeloceColors.onPrimaryContainer,
+              ),
+              child: const Text('Create'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: VeloceColors.electricMint,
-              foregroundColor: VeloceColors.onPrimaryContainer,
-            ),
-            child: const Text('Create'),
-          ),
-        ],
       ),
     );
-    if (created == true && nameController.text.trim().isNotEmpty) {
-      final target = double.tryParse(targetController.text.trim()) ?? 1000;
+    if (result != null && result.name.isNotEmpty) {
       setState(() {
         _buckets.add(
           _SavingsBucket(
-            nameController.text.trim(),
+            result.name,
             0,
-            target > 0 ? target : 1000,
+            result.target > 0 ? result.target : 1000,
             Icons.savings_rounded,
             false,
           ),
         );
       });
     }
-    nameController.dispose();
-    targetController.dispose();
   }
 
   void _topUpBucket(int index) {

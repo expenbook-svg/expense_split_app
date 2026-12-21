@@ -193,6 +193,26 @@ abstract final class VeloceTheme {
       brightness: brightness,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: palette.background,
+      textTheme: ThemeData(brightness: brightness).textTheme.apply(
+            bodyColor: palette.onSurface,
+            displayColor: palette.onSurface,
+          ),
+      listTileTheme: ListTileThemeData(
+        textColor: palette.onSurface,
+        iconColor: palette.onSurfaceVariant,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: palette.surface,
+        titleTextStyle: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          color: palette.onSurface,
+        ),
+        contentTextStyle: TextStyle(
+          fontSize: 14,
+          color: palette.onSurfaceVariant,
+        ),
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: palette.background,
         foregroundColor: palette.onSurface,

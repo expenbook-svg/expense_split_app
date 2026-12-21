@@ -22,6 +22,7 @@ class AppState extends ChangeNotifier {
   double _monthlyCap = 2400.00;
   String _userName = 'User';
   String _userEmail = '';
+  String _avatarUrl = '';
   String _currencySymbol = '\$';
   bool _alertsEnabled = true;
   bool _biometricLock = false;
@@ -41,6 +42,7 @@ class AppState extends ChangeNotifier {
   double get monthlyCap => _monthlyCap;
   String get userName => _userName;
   String get userEmail => _userEmail;
+  String get avatarUrl => _avatarUrl;
   String get currencySymbol => _currencySymbol;
   bool get alertsEnabled => _alertsEnabled;
   bool get biometricLock => _biometricLock;
@@ -245,9 +247,22 @@ class AppState extends ChangeNotifier {
   void signOut() {
     _isAuthenticated = false;
     _needsSmartSetup = false;
+    _avatarUrl = '';
     firebaseAuth.signOut();
     notifyListeners();
     _clearAuthSession();
+  }
+
+  Future<bool> uploadProfileAvatar(String localFilePath) async {
+    final url = await apiClient.uploadAvatar(localFilePath);
+    if (url.isEmpty) return false;
+    _avatarUrl = url;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_avatarPrefKey, url);
+    } catch (_) {}
+    return true;
   }
 
   void markUpiAccessPrompted() {
@@ -258,6 +273,7 @@ class AppState extends ChangeNotifier {
   static const _authPrefKey = 'veloce_is_authenticated';
   static const _namePrefKey = 'veloce_user_name';
   static const _emailPrefKey = 'veloce_user_email';
+  static const _avatarPrefKey = 'veloce_avatar_url';
 
   Future<void> loadPreferences() async {
     try {
@@ -274,8 +290,10 @@ class AppState extends ChangeNotifier {
         _needsSmartSetup = false;
         final savedName = prefs.getString(_namePrefKey);
         final savedEmail = prefs.getString(_emailPrefKey);
+        final savedAvatar = prefs.getString(_avatarPrefKey);
         if (savedName != null && savedName.isNotEmpty) _userName = savedName;
         if (savedEmail != null && savedEmail.isNotEmpty) _userEmail = savedEmail;
+        if (savedAvatar != null && savedAvatar.isNotEmpty) _avatarUrl = savedAvatar;
       }
       notifyListeners();
     } catch (_) {
@@ -300,6 +318,7 @@ class AppState extends ChangeNotifier {
       await prefs.setBool(_authPrefKey, false);
       await prefs.remove(_namePrefKey);
       await prefs.remove(_emailPrefKey);
+      await prefs.remove(_avatarPrefKey);
     } catch (_) {
       // Ignore storage errors in tests or unsupported environments.
     }

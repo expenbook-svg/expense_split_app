@@ -3,6 +3,7 @@ import '../models/split_models.dart';
 import '../state/app_state.dart';
 import '../theme/veloce_theme.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/managed_dialog.dart';
 import 'add_expense_sheet.dart';
 
 class SplitScreen extends StatelessWidget {
@@ -14,32 +15,34 @@ class SplitScreen extends StatelessWidget {
     final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: VeloceColors.surface,
-        title: Text('Add Friend'),
-        content: TextField(
-          controller: controller,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'Friend name'),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('Cancel'),
+      builder: (context) => ManagedDialog(
+        controllers: [controller],
+        builder: (context) => AlertDialog(
+          backgroundColor: VelocePalette.of(context).surface,
+          title: const Text('Add Friend'),
+          content: TextField(
+            controller: controller,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(hintText: 'Friend name'),
+            autofocus: true,
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            style: FilledButton.styleFrom(
-              backgroundColor: VeloceColors.electricMint,
-              foregroundColor: VeloceColors.onPrimaryContainer,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
             ),
-            child: Text('Add'),
-          ),
-        ],
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(controller.text),
+              style: FilledButton.styleFrom(
+                backgroundColor: VeloceColors.electricMint,
+                foregroundColor: VeloceColors.onPrimaryContainer,
+              ),
+              child: const Text('Add'),
+            ),
+          ],
+        ),
       ),
     );
-    controller.dispose();
     if (name != null && name.trim().isNotEmpty) {
       appState.addFriend(name);
     }
@@ -48,54 +51,59 @@ class SplitScreen extends StatelessWidget {
   Future<void> _showAddGroupDialog(BuildContext context) async {
     final nameController = TextEditingController();
     final membersController = TextEditingController(text: '3');
-    final created = await showDialog<bool>(
+    final result = await showDialog<({String name, int members})>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: VeloceColors.surface,
-        title: Text('New Split Group'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(hintText: 'Group name'),
-              autofocus: true,
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: membersController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                hintText: 'Number of members',
-                labelText: 'Members',
+      builder: (context) => ManagedDialog(
+        controllers: [nameController, membersController],
+        builder: (context) => AlertDialog(
+          backgroundColor: VelocePalette.of(context).surface,
+          title: const Text('New Split Group'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(hintText: 'Group name'),
+                autofocus: true,
               ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: membersController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  hintText: 'Number of members',
+                  labelText: 'Members',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final name = nameController.text.trim();
+                final count =
+                    int.tryParse(membersController.text.trim()) ?? 3;
+                Navigator.of(context).pop((name: name, members: count));
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: VeloceColors.electricMint,
+                foregroundColor: VeloceColors.onPrimaryContainer,
+              ),
+              child: const Text('Create'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: VeloceColors.electricMint,
-              foregroundColor: VeloceColors.onPrimaryContainer,
-            ),
-            child: Text('Create'),
-          ),
-        ],
       ),
     );
 
-    if (created == true && nameController.text.trim().isNotEmpty) {
-      final count = int.tryParse(membersController.text.trim()) ?? 3;
-      appState.addGroup(nameController.text, count);
+    if (result != null && result.name.isNotEmpty) {
+      appState.addGroup(result.name, result.members);
     }
-    nameController.dispose();
-    membersController.dispose();
   }
 
   @override

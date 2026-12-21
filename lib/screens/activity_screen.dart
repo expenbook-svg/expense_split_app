@@ -101,7 +101,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
               if (expense.isSplit) ...[
                 const SizedBox(height: 16),
                 GlassCard(
-                  backgroundColor: VeloceColors.surface,
+                  backgroundColor: VelocePalette.of(context).surface,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

@@ -1,14 +1,37 @@
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../services/api_client.dart';
 import '../services/upi_capture_service.dart';
 import '../state/app_state.dart';
 import '../theme/veloce_theme.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/managed_dialog.dart';
 
 class ProfileSettingsScreen extends StatelessWidget {
   const ProfileSettingsScreen({super.key, required this.appState});
 
   final AppState appState;
+
+  Future<void> _pickAndUploadAvatar(BuildContext context) async {
+    final picker = ImagePicker();
+    final image = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+      maxWidth: 512,
+    );
+    if (image == null || !context.mounted) return;
+    final ok = await appState.uploadProfileAvatar(image.path);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Profile photo uploaded to Supabase avatars bucket'
+              : 'Upload failed — check Render SUPABASE_SERVICE_ROLE_KEY',
+        ),
+      ),
+    );
+  }
 
   Future<void> _editBudgetCap(BuildContext context) async {
     final controller = TextEditingController(
@@ -16,33 +39,36 @@ class ProfileSettingsScreen extends StatelessWidget {
     );
     final updated = await showDialog<double>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: VeloceColors.surface,
-        title: const Text('Monthly Budget Cap'),
-        content: TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(prefixText: '${appState.currencySymbol} '),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+      builder: (context) => ManagedDialog(
+        controllers: [controller],
+        builder: (context) => AlertDialog(
+          backgroundColor: VelocePalette.of(context).surface,
+          title: const Text('Monthly Budget Cap'),
+          content: TextField(
+            controller: controller,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration:
+                InputDecoration(prefixText: '${appState.currencySymbol} '),
+            autofocus: true,
           ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(context).pop(double.tryParse(controller.text)),
-            style: FilledButton.styleFrom(
-              backgroundColor: VeloceColors.electricMint,
-              foregroundColor: VeloceColors.onPrimaryContainer,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
             ),
-            child: const Text('Save'),
-          ),
-        ],
+            FilledButton(
+              onPressed: () =>
+                  Navigator.of(context).pop(double.tryParse(controller.text)),
+              style: FilledButton.styleFrom(
+                backgroundColor: VeloceColors.electricMint,
+                foregroundColor: VeloceColors.onPrimaryContainer,
+              ),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
       ),
     );
-    controller.dispose();
     if (updated != null && updated > 0) {
       appState.updateMonthlyCap(updated);
     }
@@ -57,7 +83,7 @@ class ProfileSettingsScreen extends StatelessWidget {
     final chosen = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        backgroundColor: VeloceColors.surface,
+        backgroundColor: VelocePalette.of(context).surface,
         title: const Text('Primary Currency'),
         children: options
             .map(
@@ -68,9 +94,9 @@ class ProfileSettingsScreen extends StatelessWidget {
                   children: [
                     Text(opt.$1),
                     if (appState.currencySymbol == opt.$2)
-                      const Icon(
+                      Icon(
                         Icons.check_rounded,
-                        color: VeloceColors.primaryMint,
+                        color: VelocePalette.of(context).primaryText,
                         size: 18,
                       ),
                   ],
@@ -93,34 +119,36 @@ class ProfileSettingsScreen extends StatelessWidget {
     );
     final url = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: VelocePalette.of(context).surface,
-        title: const Text('Render Backend URL'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            hintText: 'https://your-app.onrender.com',
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            style: FilledButton.styleFrom(
-              backgroundColor: VeloceColors.electricMint,
-              foregroundColor: VeloceColors.onPrimaryContainer,
+      builder: (context) => ManagedDialog(
+        controllers: [controller],
+        builder: (context) => AlertDialog(
+          backgroundColor: VelocePalette.of(context).surface,
+          title: const Text('Render Backend URL'),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(
+              hintText: 'https://your-app.onrender.com',
             ),
-            child: const Text('Connect'),
+            autofocus: true,
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(controller.text),
+              style: FilledButton.styleFrom(
+                backgroundColor: VeloceColors.electricMint,
+                foregroundColor: VeloceColors.onPrimaryContainer,
+              ),
+              child: const Text('Connect'),
+            ),
+          ],
+        ),
       ),
     );
-    controller.dispose();
     if (url != null && url.trim().isNotEmpty && context.mounted) {
       final ok = await appState.connectBackend(url);
       if (!context.mounted) return;
@@ -141,7 +169,7 @@ class ProfileSettingsScreen extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: VeloceColors.surface,
+        backgroundColor: VelocePalette.of(context).surface,
         title: const Text('Monthly Summary'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -193,16 +221,49 @@ class ProfileSettingsScreen extends StatelessWidget {
                       borderRadius: 24,
                       child: Column(
                         children: [
-                          CircleAvatar(
-                            radius: 34,
-                            backgroundColor: palette.surfaceHigh,
-                            child: Text(
-                              appState.userInitials,
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                                color: palette.primaryText,
-                              ),
+                          GestureDetector(
+                            onTap: () => _pickAndUploadAvatar(context),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                CircleAvatar(
+                                  radius: 34,
+                                  backgroundColor: palette.surfaceHigh,
+                                  backgroundImage: appState.avatarUrl.isNotEmpty
+                                      ? NetworkImage(appState.avatarUrl)
+                                      : null,
+                                  child: appState.avatarUrl.isNotEmpty
+                                      ? null
+                                      : Text(
+                                          appState.userInitials,
+                                          style: TextStyle(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w700,
+                                            color: palette.primaryText,
+                                          ),
+                                        ),
+                                ),
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(5),
+                                    decoration: BoxDecoration(
+                                      color: VeloceColors.electricMint,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: palette.surface,
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.camera_alt_rounded,
+                                      size: 13,
+                                      color: VeloceColors.onPrimaryContainer,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -233,21 +294,21 @@ class ProfileSettingsScreen extends StatelessWidget {
                                   .withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(999),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
                                   Icons.verified_rounded,
                                   size: 16,
-                                  color: VeloceColors.primaryMint,
+                                  color: palette.primaryText,
                                 ),
-                                SizedBox(width: 6),
+                                const SizedBox(width: 6),
                                 Text(
                                   'Health Score 84/100',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: VeloceColors.primaryMint,
+                                    color: palette.primaryText,
                                   ),
                                 ),
                               ],
@@ -297,49 +358,49 @@ class ProfileSettingsScreen extends StatelessWidget {
                                 .withValues(alpha: 0.3),
                           ),
                           ListTile(
-                            leading: const Icon(
+                            leading: Icon(
                               Icons.account_balance_wallet_outlined,
-                              color: VeloceColors.primaryMint,
+                              color: palette.primaryText,
                             ),
                             title: const Text('Monthly Budget Cap'),
                             trailing: Text(
                               '${appState.currencySymbol}${appState.monthlyCap.toStringAsFixed(2)}',
                               style: VeloceTheme.tabularNumber.copyWith(
                                 fontWeight: FontWeight.w600,
-                                color: VeloceColors.onSurfaceVariant,
+                                color: palette.onSurfaceVariant,
                               ),
                             ),
                             onTap: () => _editBudgetCap(context),
                           ),
                           Divider(
                             height: 1,
-                            color: VeloceColors.outlineVariant
+                            color: palette.outlineVariant
                                 .withValues(alpha: 0.3),
                           ),
                           ListTile(
-                            leading: const Icon(
+                            leading: Icon(
                               Icons.currency_exchange_rounded,
-                              color: VeloceColors.amberGold,
+                              color: palette.tertiaryText,
                             ),
                             title: const Text('Primary Currency'),
                             trailing: Text(
                               appState.currencySymbol,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
-                                color: VeloceColors.onSurfaceVariant,
+                                color: palette.onSurfaceVariant,
                               ),
                             ),
                             onTap: () => _selectCurrency(context),
                           ),
                           Divider(
                             height: 1,
-                            color: VeloceColors.outlineVariant
+                            color: palette.outlineVariant
                                 .withValues(alpha: 0.3),
                           ),
                           SwitchListTile.adaptive(
-                            secondary: const Icon(
+                            secondary: Icon(
                               Icons.notifications_active_outlined,
-                              color: VeloceColors.coral,
+                              color: palette.secondaryText,
                             ),
                             title: const Text('Smart Bill Alerts'),
                             value: appState.alertsEnabled,
@@ -348,13 +409,13 @@ class ProfileSettingsScreen extends StatelessWidget {
                           ),
                           Divider(
                             height: 1,
-                            color: VeloceColors.outlineVariant
+                            color: palette.outlineVariant
                                 .withValues(alpha: 0.3),
                           ),
                           SwitchListTile.adaptive(
                             secondary: const Icon(
                               Icons.fingerprint_rounded,
-                              color: Color(0xFF70B5FF),
+                              color: Color(0xFF3A82F6),
                             ),
                             title: const Text('Biometric Lock'),
                             value: appState.biometricLock,
@@ -363,7 +424,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                           ),
                           Divider(
                             height: 1,
-                            color: VeloceColors.outlineVariant
+                            color: palette.outlineVariant
                                 .withValues(alpha: 0.3),
                           ),
                           FutureBuilder<bool>(
@@ -372,9 +433,9 @@ class ProfileSettingsScreen extends StatelessWidget {
                             builder: (context, snapshot) {
                               final enabled = snapshot.data ?? false;
                               return ListTile(
-                                leading: const Icon(
+                                leading: Icon(
                                   Icons.bolt_rounded,
-                                  color: VeloceColors.primaryMint,
+                                  color: palette.primaryText,
                                 ),
                                 title: const Text('Auto-Capture UPI'),
                                 subtitle: const Text(
@@ -386,8 +447,8 @@ class ProfileSettingsScreen extends StatelessWidget {
                                   style: TextStyle(
                                     fontWeight: FontWeight.w700,
                                     color: enabled
-                                        ? VeloceColors.primaryMint
-                                        : VeloceColors.amberGold,
+                                        ? palette.primaryText
+                                        : palette.tertiaryText,
                                   ),
                                 ),
                                 onTap: () => UpiCaptureService()
@@ -523,8 +584,8 @@ class ProfileSettingsScreen extends StatelessWidget {
                       icon: const Icon(Icons.summarize_outlined),
                       label: const Text('View Monthly Summary'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: VeloceColors.surfaceHigh,
-                        foregroundColor: VeloceColors.onSurface,
+                        backgroundColor: palette.surfaceHigh,
+                        foregroundColor: palette.onSurface,
                         padding: const EdgeInsets.symmetric(vertical: 15),
                         shape: const StadiumBorder(),
                       ),

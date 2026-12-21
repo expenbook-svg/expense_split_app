@@ -323,7 +323,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                     child: GlassCard(
                       padding: const EdgeInsets.all(3),
                       borderRadius: 999,
-                      backgroundColor: VeloceColors.surface,
+                      backgroundColor: VelocePalette.of(context).surface,
                       child: Row(
                         children: [
                           _ModePill(
@@ -368,7 +368,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 GlassCard(
                   padding: const EdgeInsets.all(14),
                   borderRadius: 16,
-                  backgroundColor: VeloceColors.surface,
+                  backgroundColor: VelocePalette.of(context).surface,
                   child: Row(
                     children: [
                       IconButton.filled(
@@ -485,7 +485,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 borderRadius: 14,
-                backgroundColor: VeloceColors.surface,
+                backgroundColor: VelocePalette.of(context).surface,
                 child: Row(
                   children: [
                     Icon(
@@ -553,7 +553,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               GlassCard(
                 padding: const EdgeInsets.all(10),
                 borderRadius: 14,
-                backgroundColor: VeloceColors.surface,
+                backgroundColor: VelocePalette.of(context).surface,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -750,7 +750,7 @@ class _NumericKeypad extends StatelessWidget {
       itemBuilder: (context, index) {
         final key = _keys[index];
         return Material(
-          color: VeloceColors.surface,
+          color: VelocePalette.of(context).surface,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             onTap: () => onKeyTap(key),
@@ -800,7 +800,7 @@ class _ReceiptScanPanel extends StatelessWidget {
     return GlassCard(
       padding: const EdgeInsets.all(14),
       borderRadius: 16,
-      backgroundColor: VeloceColors.surface,
+      backgroundColor: VelocePalette.of(context).surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

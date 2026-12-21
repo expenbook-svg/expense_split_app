@@ -113,7 +113,14 @@ class ApiClient {
   }
 
   /// Uploads a receipt image to Supabase Storage `receipts` bucket via backend.
-  Future<String> uploadReceipt(String localFilePath) async {
+  Future<String> uploadReceipt(String localFilePath) =>
+      _uploadToStorage('receipts', localFilePath);
+
+  /// Uploads a profile avatar image to Supabase Storage `avatars` bucket via backend.
+  Future<String> uploadAvatar(String localFilePath) =>
+      _uploadToStorage('avatars', localFilePath);
+
+  Future<String> _uploadToStorage(String bucket, String localFilePath) async {
     if (!isConfigured || kIsWeb || localFilePath.isEmpty) return '';
     try {
       final file = File(localFilePath);
@@ -124,7 +131,7 @@ class ApiClient {
             Uri.parse('$_baseUrl/api/storage/upload'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
-              'bucket': 'receipts',
+              'bucket': bucket,
               'fileName': localFilePath.split(Platform.pathSeparator).last,
               'mimeType': 'image/jpeg',
               'base64Data': base64Encode(bytes),
