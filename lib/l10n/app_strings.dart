@@ -75,6 +75,21 @@ class AppStrings {
   String get viewLimits => _pick('View limits', 'सीमा देखें', 'Ver límites', 'Voir limites');
   String get recentActivity => _pick('Recent Activity', 'हाल के खर्च', 'Actividad reciente', 'Activité récente');
   String get viewAll => _pick('View all', 'सभी देखें', 'Ver todo', 'Tout voir');
+  String get allTransactions => _pick('All Transactions', 'सभी लेन-देन', 'Todas las transacciones', 'Toutes les transactions');
+  String get searchExpensesHint => _pick(
+        'Search expenses or categories...',
+        'खर्च या श्रेणी खोजें...',
+        'Buscar gastos o categorías...',
+        'Rechercher dépenses ou catégories...',
+      );
+  String get filterAll => _pick('All', 'सभी', 'Todos', 'Tous');
+  String get splitBillsFilter => _pick('Split Bills', 'बंटे बिल', 'Gastos compartidos', 'Frais partagés');
+  String get noMatchingExpenses => _pick(
+        'No matching expenses found',
+        'कोई मिलता-जुलता खर्च नहीं मिला',
+        'No se encontraron gastos',
+        'Aucune dépense trouvée',
+      );
   String get noExpensesYet => _pick(
         'No expenses yet. Tap + to get started.',
         'अभी कोई खर्च नहीं है। शुरू करने के लिए + दबाएं।',

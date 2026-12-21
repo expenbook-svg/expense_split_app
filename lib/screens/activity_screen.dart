@@ -161,6 +161,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   @override
   Widget build(BuildContext context) {
     final items = _filteredExpenses;
+    final strings = widget.appState.strings;
 
     return Column(
       children: [
@@ -170,7 +171,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'All Transactions',
+                strings.allTransactions,
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
@@ -180,9 +181,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
               const SizedBox(height: 12),
               TextField(
                 onChanged: (value) => setState(() => _query = value),
-                decoration: const InputDecoration(
-                  hintText: 'Search expenses or categories...',
-                  prefixIcon: Icon(Icons.search_rounded),
+                decoration: InputDecoration(
+                  hintText: strings.searchExpensesHint,
+                  prefixIcon: const Icon(Icons.search_rounded),
                 ),
               ),
               const SizedBox(height: 12),
@@ -192,7 +193,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   scrollDirection: Axis.horizontal,
                   children: [
                     _FilterPill(
-                      label: 'All',
+                      label: strings.filterAll,
                       selected: _selectedCategory == null && !_splitOnly,
                       onTap: () => setState(() {
                         _selectedCategory = null;
@@ -201,7 +202,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     ),
                     const SizedBox(width: 8),
                     _FilterPill(
-                      label: 'Split Bills',
+                      label: strings.splitBillsFilter,
                       selected: _splitOnly,
                       onTap: () => setState(() {
                         _splitOnly = !_splitOnly;
@@ -231,7 +232,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           child: items.isEmpty
               ? Center(
                   child: Text(
-                    'No matching expenses found',
+                    strings.noMatchingExpenses,
                     style: TextStyle(color: VelocePalette.of(context).onSurfaceVariant),
                   ),
                 )

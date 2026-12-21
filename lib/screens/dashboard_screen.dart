@@ -32,7 +32,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('All Transactions')),
+          appBar: AppBar(title: Text(widget.appState.strings.allTransactions)),
           body: SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -53,7 +53,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Split Bills & Groups')),
+          appBar: AppBar(title: Text(widget.appState.strings.splitBillsTitle)),
           body: SafeArea(
             child: Center(
               child: ConstrainedBox(
