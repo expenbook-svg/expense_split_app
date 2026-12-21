@@ -882,15 +882,63 @@ class _GroupDetailScreenState extends State<_GroupDetailScreen> {
               IconButton(
                 tooltip: 'Delete group',
                 onPressed: () async {
+                  final unsettled = members
+                      .where((m) => m.netBalance.abs() >= 0.01)
+                      .toList();
+                  if (unsettled.isNotEmpty ||
+                      currentGroup.netBalance.abs() >= 0.01) {
+                    await showVeloceDialog<void>(
+                      context: context,
+                      builder: (ctx) => VeloceDialog(
+                        icon: Icons.warning_amber_rounded,
+                        accentColor: VeloceColors.amberGold,
+                        title: 'Settle Balances First',
+                        subtitle:
+                            'Unsettled group cannot be deleted yet',
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Settle all member balances before deleting ${currentGroup.name}:',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: VelocePalette.of(ctx).onSurfaceVariant,
+                              ),
+                            ),
+                            if (unsettled.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              ...unsettled.map(
+                                (m) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    '• ${m.name}: ${formatCurrency(m.netBalance, showPlus: true, symbol: sym)}',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: VelocePalette.of(ctx).onSurface,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        confirmLabel: 'Got It',
+                        onConfirm: () => Navigator.of(ctx).pop(),
+                      ),
+                    );
+                    return;
+                  }
                   final confirmed = await showVeloceDialog<bool>(
                     context: context,
                     builder: (ctx) => VeloceDialog(
                       icon: Icons.delete_outline_rounded,
                       accentColor: VeloceColors.coral,
                       title: 'Delete ${currentGroup.name}?',
-                      subtitle: 'Removes this group from Split Bills',
+                      subtitle: 'All balances are settled',
                       content: Text(
-                        'Your individual friend balances and past transactions will remain intact.',
+                        'Removes this group and its chat history from Split Bills.',
                         style: TextStyle(
                           fontSize: 13,
                           color: VelocePalette.of(ctx).onSurfaceVariant,
