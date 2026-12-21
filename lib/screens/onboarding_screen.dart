@@ -32,18 +32,29 @@ class OnboardingScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: appState.skipOnboarding,
-                      child: Text(
-                        'Skip',
-                        style: TextStyle(
-                          color: VelocePalette.of(context).onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.asset(
+                          'assets/icon/app_icon.png',
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
                         ),
                       ),
-                    ),
+                      TextButton(
+                        onPressed: appState.skipOnboarding,
+                        child: Text(
+                          'Skip',
+                          style: TextStyle(
+                            color: VelocePalette.of(context).onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 16),
 
