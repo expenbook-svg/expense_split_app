@@ -24,6 +24,7 @@ Future<void> showAddExpenseSheet(
   String? initialTitle,
   ExpenseCategory? initialCategory,
   String? initialReceiptPath,
+  List<String>? initialSplitFriendIds,
 }) {
   return Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
@@ -36,6 +37,7 @@ Future<void> showAddExpenseSheet(
         initialTitle: initialTitle,
         initialCategory: initialCategory,
         initialReceiptPath: initialReceiptPath,
+        initialSplitFriendIds: initialSplitFriendIds,
       ),
     ),
   );
@@ -51,6 +53,7 @@ class AddExpenseSheet extends StatefulWidget {
     this.initialTitle,
     this.initialCategory,
     this.initialReceiptPath,
+    this.initialSplitFriendIds,
   });
 
   final AppState appState;
@@ -60,6 +63,7 @@ class AddExpenseSheet extends StatefulWidget {
   final String? initialTitle;
   final ExpenseCategory? initialCategory;
   final String? initialReceiptPath;
+  final List<String>? initialSplitFriendIds;
 
   @override
   State<AddExpenseSheet> createState() => _AddExpenseSheetState();
@@ -76,7 +80,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   ExpenseCategory? _selectedCategory;
   bool _categoryError = false;
   late bool _splitEnabled = widget.startWithSplit;
-  final Set<String> _selectedFriendIds = {};
+  late final Set<String> _selectedFriendIds = {
+    ...?widget.initialSplitFriendIds,
+  };
   bool _isScanning = false;
   bool _isLocating = false;
   bool _isSearchingLocation = false;

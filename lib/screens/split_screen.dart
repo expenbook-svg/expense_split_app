@@ -173,6 +173,7 @@ class SplitScreen extends StatelessWidget {
                       prefixIcon: Icon(Icons.groups_outlined, size: 18),
                     ),
                     autofocus: true,
+                    onChanged: (_) => setModalState(() {}),
                   ),
                   const SizedBox(height: 14),
                   Row(
@@ -210,13 +211,26 @@ class SplitScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   if (friends.isEmpty)
                     Text(
-                      'Add friends first to include them, or create now and invite later.',
+                      'Add at least 1 friend in Split Bills first to create a group.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: palette.onSurfaceVariant,
+                        color: VeloceColors.coral,
+                        fontWeight: FontWeight.w600,
                       ),
                     )
-                  else
+                  else ...[
+                    if (selectedMemberIds.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          'Select at least 1 friend *',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: palette.secondaryText,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
@@ -250,17 +264,21 @@ class SplitScreen extends StatelessWidget {
                         );
                       }).toList(),
                     ),
+                  ],
                 ],
               ),
               cancelLabel: 'Cancel',
               confirmLabel: 'Create Group',
-              onConfirm: () {
-                final name = nameController.text.trim();
-                Navigator.of(context).pop((
-                  name: name,
-                  memberIds: selectedMemberIds.toList(),
-                ));
-              },
+              onConfirm: (nameController.text.trim().isNotEmpty &&
+                      selectedMemberIds.isNotEmpty)
+                  ? () {
+                      final name = nameController.text.trim();
+                      Navigator.of(context).pop((
+                        name: name,
+                        memberIds: selectedMemberIds.toList(),
+                      ));
+                    }
+                  : null,
             );
           },
         ),
@@ -279,13 +297,16 @@ class SplitScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sym = appState.currencySymbol;
-    final friends = appState.friends;
-    final groups = appState.groups;
-    final owedCount = friends.where((f) => f.netBalance > 0).length;
-    final oweCount = friends.where((f) => f.netBalance < 0).length;
+    return ListenableBuilder(
+      listenable: appState,
+      builder: (context, _) {
+        final sym = appState.currencySymbol;
+        final friends = appState.friends;
+        final groups = appState.groups;
+        final owedCount = friends.where((f) => f.netBalance > 0).length;
+        final oweCount = friends.where((f) => f.netBalance < 0).length;
 
-    return ListView(
+        return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
         Row(
@@ -503,6 +524,8 @@ class SplitScreen extends StatelessWidget {
           ),
         ),
       ],
+    );
+      },
     );
   }
 }
@@ -729,8 +752,8 @@ class _GroupDetailScreen extends StatelessWidget {
             .toList();
         final groupExpenses = appState.expenses.where((e) {
           if (!e.isSplit) return false;
-          if (group.memberIds.isEmpty) return true;
-          return e.splitFriendIds.any(group.memberIds.contains);
+          if (group.memberIds.isEmpty) return false;
+          return e.splitFriendIds.every(group.memberIds.contains);
         }).toList();
 
         return Scaffold(
@@ -908,6 +931,7 @@ class _GroupDetailScreen extends StatelessWidget {
                             context,
                             appState,
                             startWithSplit: true,
+                            initialSplitFriendIds: group.memberIds,
                           ),
                           icon: const Icon(Icons.add_rounded),
                           label: const Text('Add Group Expense'),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:expense_split_app/main.dart';
 import 'package:expense_split_app/models/expense.dart';
+import 'package:expense_split_app/screens/split_screen.dart';
 import 'package:expense_split_app/services/receipt_scanner_service.dart';
 import 'package:expense_split_app/services/upi_capture_service.dart';
 import 'package:expense_split_app/state/app_state.dart';
@@ -241,5 +242,64 @@ TOTAL            \$11.75
     await tester.pumpAndSettle();
     expect(state.isDarkMode, isTrue);
     expect(find.text('Veloce Dark'), findsOneWidget);
+  });
+
+  testWidgets('Group creation requires >=1 friend and isolates group splits',
+      (WidgetTester tester) async {
+    final state = AppState();
+    state.addFriend('Liam');
+    state.addFriend('Zoe');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SplitScreen(appState: state)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open New Split Group modal
+    await tester.tap(find.text('New Group'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select at least 1 friend *'), findsOneWidget);
+
+    // Enter group name without selecting friend -> Create Group remains disabled
+    await tester.enterText(find.byType(TextField).first, 'Goa Trip');
+    await tester.pumpAndSettle();
+    final createBtnDisabled = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Create Group'),
+    );
+    expect(createBtnDisabled.onPressed, isNull);
+
+    // Select Liam -> Create Group becomes enabled
+    await tester.tap(find.widgetWithText(FilterChip, 'Liam'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Create Group'));
+    await tester.pumpAndSettle();
+
+    expect(state.groups.length, 1);
+    expect(state.groups.first.name, 'Goa Trip');
+    expect(state.groups.first.memberCount, 2);
+    expect(state.groups.first.memberIds, [state.friends.first.id]);
+
+    // Add one split inside group (Liam) and one outside (Zoe)
+    state.addExpense(
+      title: 'Hotel Stay',
+      amount: 100,
+      category: ExpenseCategory.travel,
+      splitFriendIds: [state.friends.first.id],
+    );
+    state.addExpense(
+      title: 'Zoe Coffee',
+      amount: 10,
+      category: ExpenseCategory.food,
+      splitFriendIds: [state.friends.last.id],
+    );
+
+    // Open Goa Trip -> only Hotel Stay appears, not Zoe Coffee
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Goa Trip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hotel Stay'), findsOneWidget);
+    expect(find.text('Zoe Coffee'), findsNothing);
   });
 }
