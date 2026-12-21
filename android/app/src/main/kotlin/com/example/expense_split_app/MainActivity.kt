@@ -20,6 +20,9 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.function.Consumer
 import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
@@ -144,12 +147,37 @@ class MainActivity : FlutterActivity() {
                         best = loc
                     }
                 }
+                if (best == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val activeProvider = when {
+                        lm.isProviderEnabled(LocationManager.FUSED_PROVIDER) ->
+                            LocationManager.FUSED_PROVIDER
+                        lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ->
+                            LocationManager.NETWORK_PROVIDER
+                        lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ->
+                            LocationManager.GPS_PROVIDER
+                        else -> null
+                    }
+                    if (activeProvider != null) {
+                        val latch = CountDownLatch(1)
+                        lm.getCurrentLocation(
+                            activeProvider,
+                            null,
+                            mainExecutor,
+                            Consumer { loc ->
+                                if (loc != null) best = loc
+                                latch.countDown()
+                            },
+                        )
+                        latch.await(6, TimeUnit.SECONDS)
+                    }
+                }
                 if (best == null) {
                     mainHandler.post { result.success(null) }
                     return@thread
                 }
-                val lat = best.latitude
-                val lon = best.longitude
+                val resolved = best!!
+                val lat = resolved.latitude
+                val lon = resolved.longitude
                 var label = "${"%.4f".format(Locale.US, lat)}, ${"%.4f".format(Locale.US, lon)}"
                 runCatching {
                     @Suppress("DEPRECATION")

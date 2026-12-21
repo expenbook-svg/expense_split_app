@@ -1,6 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -78,6 +81,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   final Set<String> _selectedFriendIds = {};
   bool _isScanning = false;
   bool _isLocating = false;
+  bool _isSearchingLocation = false;
+  List<String> _locationSuggestions = const [];
+  Timer? _locationDebounce;
   bool _isVoiceListening = false;
   String _spokenPreview = '';
   ScannedReceiptResult? _scannedReceipt;
@@ -115,6 +121,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
   @override
   void dispose() {
+    _locationDebounce?.cancel();
     _speech.stop();
     _titleController.dispose();
     _locationController.dispose();
@@ -168,7 +175,10 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
           await _nativeChannel.invokeMethod<String>('getCurrentLocation');
       if (!mounted) return;
       if (label != null && label.trim().isNotEmpty) {
-        _locationController.text = label.trim();
+        setState(() {
+          _locationController.text = label.trim();
+          _locationSuggestions = const [];
+        });
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -186,6 +196,58 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       }
     } finally {
       if (mounted) setState(() => _isLocating = false);
+    }
+  }
+
+  void _onLocationChanged(String query) {
+    _locationDebounce?.cancel();
+    final trimmed = query.trim();
+    if (trimmed.length < 3) {
+      if (_locationSuggestions.isNotEmpty || _isSearchingLocation) {
+        setState(() {
+          _locationSuggestions = const [];
+          _isSearchingLocation = false;
+        });
+      }
+      return;
+    }
+    _locationDebounce = Timer(const Duration(milliseconds: 400), () {
+      _searchLocationSuggestions(trimmed);
+    });
+  }
+
+  Future<void> _searchLocationSuggestions(String query) async {
+    if (!mounted) return;
+    setState(() => _isSearchingLocation = true);
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+        'q': query,
+        'format': 'json',
+        'addressdetails': '1',
+        'limit': '4',
+      });
+      final res = await http
+          .get(uri, headers: {'User-Agent': 'ExpenseSplitApp/1.0'})
+          .timeout(const Duration(seconds: 6));
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        final list = jsonDecode(res.body) as List<dynamic>;
+        final suggestions = list
+            .map((item) {
+              final map = item as Map<String, dynamic>;
+              final display = map['display_name']?.toString() ?? '';
+              final parts = display.split(',').map((s) => s.trim()).toList();
+              return parts.take(3).join(', ');
+            })
+            .where((s) => s.isNotEmpty)
+            .toSet()
+            .toList();
+        setState(() => _locationSuggestions = suggestions);
+      }
+    } catch (_) {
+      // Ignore offline/timeout errors when typing location.
+    } finally {
+      if (mounted) setState(() => _isSearchingLocation = false);
     }
   }
 
@@ -531,6 +593,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                     child: TextField(
                       controller: _locationController,
                       textCapitalization: TextCapitalization.words,
+                      onChanged: _onLocationChanged,
                       decoration: InputDecoration(
                         hintText: 'Place / Shop (optional)',
                         prefixIcon:
@@ -538,7 +601,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                         suffixIcon: IconButton(
                           tooltip: 'Use current location',
                           onPressed: _isLocating ? null : _grabCurrentLocation,
-                          icon: _isLocating
+                          icon: (_isLocating || _isSearchingLocation)
                               ? const SizedBox(
                                   width: 16,
                                   height: 16,
@@ -553,6 +616,42 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                   ),
                 ],
               ),
+              if (_locationSuggestions.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                GlassCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  borderRadius: 14,
+                  backgroundColor: VelocePalette.of(context).surface,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: _locationSuggestions.map((addr) {
+                      return ListTile(
+                        dense: true,
+                        leading: Icon(
+                          Icons.place_outlined,
+                          size: 18,
+                          color: VelocePalette.of(context).primaryText,
+                        ),
+                        title: Text(
+                          addr,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: VelocePalette.of(context).onSurface,
+                          ),
+                        ),
+                        onTap: () {
+                          setState(() {
+                            _locationController.text = addr;
+                            _locationSuggestions = const [];
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
               const SizedBox(height: 10),
 
               // Split toggle + friend chips
