@@ -1,7 +1,11 @@
 package com.example.expense_split_app
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,6 +19,8 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
+import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
     private val methodChannelName = "com.example.expense_split_app/native_bridge"
@@ -96,6 +102,9 @@ class MainActivity : FlutterActivity() {
                         stopService(Intent(this, FloatingShortcutService::class.java))
                         result.success(true)
                     }
+                    "getCurrentLocation" -> {
+                        fetchCurrentLocationLabel(result)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -116,6 +125,53 @@ class MainActivity : FlutterActivity() {
                     UpiNotificationListenerService.onPaymentNotification = null
                 }
             })
+    }
+
+    @Suppress("MissingPermission")
+    private fun fetchCurrentLocationLabel(result: MethodChannel.Result) {
+        thread {
+            try {
+                val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                val providers = listOf(
+                    LocationManager.GPS_PROVIDER,
+                    LocationManager.NETWORK_PROVIDER,
+                    LocationManager.PASSIVE_PROVIDER,
+                )
+                var best: Location? = null
+                for (p in providers) {
+                    val loc = runCatching { lm.getLastKnownLocation(p) }.getOrNull()
+                    if (loc != null && (best == null || loc.accuracy < best.accuracy)) {
+                        best = loc
+                    }
+                }
+                if (best == null) {
+                    mainHandler.post { result.success(null) }
+                    return@thread
+                }
+                val lat = best.latitude
+                val lon = best.longitude
+                var label = "${"%.4f".format(Locale.US, lat)}, ${"%.4f".format(Locale.US, lon)}"
+                runCatching {
+                    @Suppress("DEPRECATION")
+                    val addresses = Geocoder(this, Locale.getDefault()).getFromLocation(lat, lon, 1)
+                    val addr = addresses?.firstOrNull()
+                    if (addr != null) {
+                        val parts = listOfNotNull(
+                            addr.subLocality?.takeIf { it.isNotBlank() },
+                            addr.locality?.takeIf { it.isNotBlank() },
+                        )
+                        if (parts.isNotEmpty()) {
+                            label = parts.joinToString(", ")
+                        } else if (!addr.featureName.isNullOrBlank()) {
+                            label = addr.featureName
+                        }
+                    }
+                }
+                mainHandler.post { result.success(label) }
+            } catch (_: Exception) {
+                mainHandler.post { result.success(null) }
+            }
+        }
     }
 
     private fun isNotificationServiceEnabled(): Boolean {

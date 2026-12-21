@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -66,29 +67,25 @@ class AddExpenseSheet extends StatefulWidget {
 
 class _AddExpenseSheetState extends State<AddExpenseSheet> {
   final TextEditingController _titleController = TextEditingController();
-  final TextEditingController _locationController =
-      TextEditingController(text: 'SoHo, New York');
+  final TextEditingController _locationController = TextEditingController();
   final ReceiptScannerService _scannerService = ReceiptScannerService();
   final SpeechToText _speech = SpeechToText();
 
   late int _entryMode = widget.initialMode; // 0: Manual, 1: Scan, 2: Voice
-  String _amountText = '42.80';
+  String _amountText = '0';
   ExpenseCategory _selectedCategory = ExpenseCategory.food;
-  String _selectedAccount = 'Chase ••4821';
   late bool _splitEnabled = widget.startWithSplit;
   final Set<String> _selectedFriendIds = {};
   bool _isScanning = false;
+  bool _isLocating = false;
   bool _isVoiceListening = false;
   String _spokenPreview = '';
   ScannedReceiptResult? _scannedReceipt;
   String? _scanError;
   bool _showOpenSettings = false;
 
-  static const _accounts = [
-    'Chase ••4821',
-    'Veloce Black ••4821',
-    'Digital Wallet (UPI)',
-  ];
+  static const _nativeChannel =
+      MethodChannel('com.example.expense_split_app/native_bridge');
 
   double get _parsedAmount => double.tryParse(_amountText) ?? 0.0;
 
@@ -147,11 +144,49 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     });
   }
 
-  void _cycleAccount() {
-    final idx = _accounts.indexOf(_selectedAccount);
-    setState(() {
-      _selectedAccount = _accounts[(idx + 1) % _accounts.length];
-    });
+  Future<void> _grabCurrentLocation() async {
+    if (_isLocating) return;
+    setState(() => _isLocating = true);
+    try {
+      if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+        var status = await Permission.locationWhenInUse.status;
+        if (!status.isGranted) {
+          status = await Permission.locationWhenInUse.request();
+        }
+        if (!status.isGranted) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Location permission denied — enter place manually'),
+              ),
+            );
+          }
+          return;
+        }
+      }
+      final label =
+          await _nativeChannel.invokeMethod<String>('getCurrentLocation');
+      if (!mounted) return;
+      if (label != null && label.trim().isNotEmpty) {
+        _locationController.text = label.trim();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Current location unavailable — enter place manually'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not grab location — enter place manually'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLocating = false);
+    }
   }
 
   Future<void> _captureReceipt(ImageSource source) async {
@@ -265,11 +300,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   void _save() {
     if (_parsedAmount <= 0) return;
 
-    final loc = _locationController.text.trim();
-    final note = [
-      if (_selectedAccount.isNotEmpty) _selectedAccount,
-      if (loc.isNotEmpty) loc,
-    ].join(' · ');
+    final note = _locationController.text.trim();
 
     widget.appState.addExpense(
       title: _titleController.text,
@@ -281,13 +312,14 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       localReceiptPath: _scannedReceipt?.imagePath ?? '',
     );
 
+    final sym = widget.appState.currencySymbol;
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           _splitEnabled && _selectedFriendIds.isNotEmpty
-              ? 'Saved ${formatCurrency(_parsedAmount)} split ${_selectedFriendIds.length + 1} ways'
-              : 'Saved ${formatCurrency(_parsedAmount)} expense',
+              ? 'Saved ${formatCurrency(_parsedAmount, symbol: sym)} split ${_selectedFriendIds.length + 1} ways'
+              : 'Saved ${formatCurrency(_parsedAmount, symbol: sym)} expense',
         ),
       ),
     );
@@ -479,48 +511,6 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               ),
               const SizedBox(height: 10),
 
-              // Account selector + Title + Location
-              GlassCard(
-                onTap: _cycleAccount,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                borderRadius: 14,
-                backgroundColor: VelocePalette.of(context).surface,
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.credit_card_rounded,
-                      size: 18,
-                      color: VelocePalette.of(context).primaryText,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Account',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: VelocePalette.of(context).onSurfaceVariant,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      _selectedAccount,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: VelocePalette.of(context).onSurface,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.expand_more_rounded,
-                      size: 18,
-                      color: VelocePalette.of(context).onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-
               Row(
                 children: [
                   Expanded(
@@ -529,19 +519,34 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                       controller: _titleController,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: const InputDecoration(
-                        hintText: 'Brunch & oat lattes',
+                        hintText: 'Title (e.g. Brunch & coffee)',
                         prefixIcon: Icon(Icons.edit_note_rounded, size: 18),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    flex: 2,
+                    flex: 3,
                     child: TextField(
                       controller: _locationController,
-                      decoration: const InputDecoration(
-                        hintText: 'Location',
-                        prefixIcon: Icon(Icons.location_on_outlined, size: 18),
+                      textCapitalization: TextCapitalization.words,
+                      decoration: InputDecoration(
+                        hintText: 'Place / Shop (optional)',
+                        prefixIcon:
+                            const Icon(Icons.location_on_outlined, size: 18),
+                        suffixIcon: IconButton(
+                          tooltip: 'Use current location',
+                          onPressed: _isLocating ? null : _grabCurrentLocation,
+                          icon: _isLocating
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.my_location_rounded, size: 18),
+                        ),
                       ),
                     ),
                   ),
