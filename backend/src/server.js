@@ -312,6 +312,46 @@ app.post('/api/ai/coach', async (req, res) => {
   }
 });
 
+app.post('/api/users/register', async (req, res) => {
+  const { name, email, username } = req.body ?? {};
+  if (!email || !String(email).trim()) {
+    return res.status(400).json({ error: 'email is required' });
+  }
+  if (!pgStore) {
+    const base = String(email).split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '') || 'user';
+    const handle = String(username || `${base}_1001`).replace(/^@+/, '').toLowerCase();
+    return res.json({ conflict: false, user: { id: 'local', name: name || 'User', email, username: handle } });
+  }
+  const result = await pgStore.registerUser({ name, email, desiredUsername: username });
+  if (result.conflict) {
+    return res.status(409).json({ error: 'Username already taken', conflict: true });
+  }
+  return res.json(result);
+});
+
+app.get('/api/users/search', async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (!q || !pgStore) return res.json({ users: [] });
+  const users = await pgStore.searchUsers(q);
+  return res.json({ users });
+});
+
+app.get('/invite', (req, res) => {
+  const by = String(req.query.by || 'a friend').replace(/[<>]/g, '');
+  const friend = String(req.query.friend || '').replace(/[<>]/g, '');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(`<!doctype html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Join Expense & Split</title>
+<style>body{font-family:system-ui,sans-serif;background:#111318;color:#e2e2e9;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px}
+.card{max-width:400px;background:#1e2025;border:1px solid #3b4a42;border-radius:24px;padding:28px;text-align:center}
+.pill{display:inline-block;background:#00e5a3;color:#003825;font-weight:700;padding:10px 20px;border-radius:999px;margin-top:16px;text-decoration:none}</style></head>
+<body><div class="card"><h2>You're invited to Expense &amp; Split</h2>
+<p>${friend ? `Hi ${friend}, ` : ''}<strong>@${by}</strong> invited you to split bills and track shared expenses together.</p>
+<p style="color:#bacbbf;font-size:14px">Install Expense &amp; Split, sign in with Google, and search for <strong>@${by}</strong> to sync your splits.</p>
+<span class="pill">Handle: @${by}</span></div></body></html>`);
+});
+
 app.listen(PORT, () => {
   console.log(`Expense & Split backend listening on port ${PORT}`);
 });

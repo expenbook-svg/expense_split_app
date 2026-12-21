@@ -118,6 +118,16 @@ class MainActivity : FlutterActivity() {
                         showLocalNotification(title, body)
                         result.success(true)
                     }
+                    "shareText" -> {
+                        val text = call.argument<String>("text") ?: ""
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, text)
+                        }
+                        val chooser = Intent.createChooser(sendIntent, "Invite to Expense & Split")
+                        startActivity(chooser)
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }

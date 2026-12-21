@@ -48,6 +48,14 @@ export class PgStore {
         settled_count INTEGER NOT NULL DEFAULT 0,
         net_balance DOUBLE PRECISION NOT NULL DEFAULT 0
       );
+
+      CREATE TABLE IF NOT EXISTS app_users (
+        id TEXT PRIMARY KEY,
+        email TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        username TEXT UNIQUE NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
     `);
 
     const { rows: profileRows } = await this.pool.query('SELECT id FROM profiles LIMIT 1');
@@ -186,5 +194,74 @@ export class PgStore {
       [id, name, memberCount],
     );
     return { id, name, memberCount, settledCount: 0, netBalance: 0 };
+  }
+
+  async registerUser({ name, email, desiredUsername }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanName = String(name || 'User').trim() || 'User';
+    if (!cleanEmail) return { conflict: false, user: null };
+
+    const existing = await this.pool.query(
+      `SELECT id, email, name, username FROM app_users WHERE email = $1`,
+      [cleanEmail],
+    );
+
+    let handle = String(desiredUsername || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^@+/, '')
+      .replace(/[^a-z0-9_]/g, '');
+
+    if (handle) {
+      const taken = await this.pool.query(
+        `SELECT email FROM app_users WHERE username = $1 AND email <> $2`,
+        [handle, cleanEmail],
+      );
+      if (taken.rowCount > 0) {
+        return { conflict: true, user: existing.rows[0] || null };
+      }
+      if (existing.rowCount > 0) {
+        const res = await this.pool.query(
+          `UPDATE app_users SET username = $1, name = $2 WHERE email = $3
+           RETURNING id, email, name, username`,
+          [handle, cleanName, cleanEmail],
+        );
+        return { conflict: false, user: res.rows[0] };
+      }
+    } else if (existing.rowCount > 0) {
+      return { conflict: false, user: existing.rows[0] };
+    } else {
+      const base = (cleanEmail.split('@')[0] || cleanName)
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '')
+        .slice(0, 14) || 'user';
+      const suffix = Math.floor(1000 + Math.random() * 9000);
+      handle = `${base}_${suffix}`;
+    }
+
+    const id = `u-${Date.now()}`;
+    const res = await this.pool.query(
+      `INSERT INTO app_users (id, email, name, username)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name
+       RETURNING id, email, name, username`,
+      [id, cleanEmail, cleanName, handle],
+    );
+    return { conflict: false, user: res.rows[0] };
+  }
+
+  async searchUsers(query) {
+    const q = String(query || '').trim().toLowerCase().replace(/^@+/, '');
+    if (!q) return [];
+    const like = `%${q}%`;
+    const res = await this.pool.query(
+      `SELECT id, name, username, email
+       FROM app_users
+       WHERE username ILIKE $1 OR name ILIKE $1 OR email ILIKE $1
+       ORDER BY username ASC
+       LIMIT 8`,
+      [like],
+    );
+    return res.rows;
   }
 }

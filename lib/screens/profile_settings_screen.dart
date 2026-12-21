@@ -32,6 +32,44 @@ class ProfileSettingsScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _editUsername(BuildContext context) async {
+    final controller = TextEditingController(text: appState.username);
+    final desired = await showVeloceDialog<String>(
+      context: context,
+      builder: (context) => ManagedDialog(
+        controllers: [controller],
+        builder: (context) => VeloceDialog(
+          icon: Icons.alternate_email_rounded,
+          title: 'Your @username',
+          subtitle: 'Friends can search this handle to split bills with you',
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(
+              prefixText: '@',
+              hintText: 'karthik_99',
+            ),
+            autofocus: true,
+          ),
+          cancelLabel: 'Cancel',
+          confirmLabel: 'Save Handle',
+          onConfirm: () => Navigator.of(context).pop(controller.text),
+        ),
+      ),
+    );
+    if (desired == null || desired.trim().isEmpty || !context.mounted) return;
+    final ok = await appState.updateUsername(desired);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Username updated to @${appState.username}'
+              : 'Username taken or invalid (min 3 letters/numbers)',
+        ),
+      ),
+    );
+  }
+
   Future<void> _editBudgetCap(BuildContext context) async {
     final controller = TextEditingController(
       text: appState.monthlyCap.toStringAsFixed(0),
@@ -254,7 +292,41 @@ class ProfileSettingsScreen extends StatelessWidget {
                               color: palette.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 8),
+                          InkWell(
+                            onTap: () => _editUsername(context),
+                            borderRadius: BorderRadius.circular(999),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.surfaceHigh,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '@${appState.username.isEmpty ? 'claim_username' : appState.username}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: palette.primaryText,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.edit_rounded,
+                                    size: 13,
+                                    color: palette.onSurfaceVariant,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,

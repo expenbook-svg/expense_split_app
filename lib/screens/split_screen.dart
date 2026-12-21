@@ -13,31 +13,134 @@ class SplitScreen extends StatelessWidget {
 
   Future<void> _showAddFriendDialog(BuildContext context) async {
     final controller = TextEditingController();
-    final name = await showVeloceDialog<String>(
+    List<({String name, String username, String email})> matches = const [];
+    bool searching = false;
+
+    final result = await showVeloceDialog<({String name, bool sendInvite})>(
       context: context,
       builder: (context) => ManagedDialog(
         controllers: [controller],
-        builder: (context) => VeloceDialog(
-          icon: Icons.person_add_rounded,
-          title: 'Add Friend',
-          subtitle: 'Split expenses and track balances',
-          content: TextField(
-            controller: controller,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              hintText: 'Friend name',
-              prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
-            ),
-            autofocus: true,
-          ),
-          cancelLabel: 'Cancel',
-          confirmLabel: 'Add',
-          onConfirm: () => Navigator.of(context).pop(controller.text),
+        builder: (context) => StatefulBuilder(
+          builder: (context, setModalState) {
+            final palette = VelocePalette.of(context);
+            return VeloceDialog(
+              icon: Icons.person_add_rounded,
+              title: 'Add Friend',
+              subtitle: 'Search @username on app or add & invite',
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: controller,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      hintText: 'Name or @username',
+                      prefixIcon:
+                          const Icon(Icons.person_search_rounded, size: 18),
+                      suffixIcon: searching
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: SizedBox(
+                                width: 14,
+                                height: 14,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : null,
+                    ),
+                    autofocus: true,
+                    onChanged: (val) async {
+                      final q = val.trim();
+                      if (q.length < 2) {
+                        setModalState(() => matches = const []);
+                        return;
+                      }
+                      setModalState(() => searching = true);
+                      final found = await appState.apiClient.searchUsers(q);
+                      if (!context.mounted) return;
+                      setModalState(() {
+                        matches = found;
+                        searching = false;
+                      });
+                    },
+                  ),
+                  if (matches.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    ...matches.take(3).map(
+                          (u) => Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Material(
+                              color: palette.surfaceLow,
+                              borderRadius: BorderRadius.circular(14),
+                              clipBehavior: Clip.antiAlias,
+                              child: ListTile(
+                                dense: true,
+                                leading: CircleAvatar(
+                                  radius: 16,
+                                  backgroundColor: palette.surfaceHigh,
+                                  child: Text(
+                                    u.name.isNotEmpty
+                                        ? u.name[0].toUpperCase()
+                                        : 'U',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: palette.primaryText,
+                                    ),
+                                  ),
+                                ),
+                                title: Text(
+                                  u.name,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.onSurface,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '@${u.username}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: palette.primaryText,
+                                  ),
+                                ),
+                                trailing: const Icon(
+                                  Icons.add_circle_outline_rounded,
+                                  size: 18,
+                                ),
+                                onTap: () => Navigator.of(context).pop(
+                                  (name: u.name, sendInvite: false),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                  ],
+                ],
+              ),
+              cancelLabel: 'Add & Invite',
+              confirmLabel: 'Add',
+              onCancel: () {
+                final text = controller.text.trim();
+                if (text.isEmpty) {
+                  Navigator.of(context).pop();
+                } else {
+                  Navigator.of(context).pop((name: text, sendInvite: true));
+                }
+              },
+              onConfirm: () => Navigator.of(context).pop(
+                (name: controller.text, sendInvite: false),
+              ),
+            );
+          },
         ),
       ),
     );
-    if (name != null && name.trim().isNotEmpty) {
-      appState.addFriend(name);
+    if (result != null && result.name.trim().isNotEmpty) {
+      appState.addFriend(result.name);
+      if (result.sendInvite) {
+        await appState.shareInvite(result.name);
+      }
     }
   }
 
@@ -253,6 +356,7 @@ class SplitScreen extends StatelessWidget {
             itemBuilder: (context, index) => _FriendCard(
               friend: friends[index],
               currencySymbol: sym,
+              onInvite: () => appState.shareInvite(friends[index].name),
               onRemind: () {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -321,12 +425,14 @@ class _FriendCard extends StatelessWidget {
   const _FriendCard({
     required this.friend,
     required this.currencySymbol,
+    required this.onInvite,
     required this.onRemind,
     required this.onSettle,
   });
 
   final FriendBalance friend;
   final String currencySymbol;
+  final VoidCallback onInvite;
   final VoidCallback onRemind;
   final VoidCallback onSettle;
 
@@ -344,17 +450,36 @@ class _FriendCard extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            CircleAvatar(
-              radius: 20,
-              backgroundColor: VelocePalette.of(context).surfaceHigh,
-              child: Text(
-                friend.initials,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: VelocePalette.of(context).primaryText,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: VelocePalette.of(context).surfaceHigh,
+                  child: Text(
+                    friend.initials,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: VelocePalette.of(context).primaryText,
+                    ),
+                  ),
                 ),
-              ),
+                IconButton(
+                  tooltip: 'Invite friend',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
+                  icon: Icon(
+                    Icons.share_rounded,
+                    size: 16,
+                    color: VelocePalette.of(context).primaryText,
+                  ),
+                  onPressed: onInvite,
+                ),
+              ],
             ),
             Text(
               friend.name,

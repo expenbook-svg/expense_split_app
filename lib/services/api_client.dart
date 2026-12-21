@@ -173,6 +173,66 @@ class ApiClient {
     );
   }
 
+  /// Registers or updates the user's unique `@username` on the backend.
+  Future<({String username, bool conflict})> registerUser({
+    required String name,
+    required String email,
+    String? username,
+  }) async {
+    if (!isConfigured || email.trim().isEmpty) {
+      return (username: username ?? '', conflict: false);
+    }
+    try {
+      final res = await _client
+          .post(
+            Uri.parse('$_baseUrl/api/users/register'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'name': name,
+              'email': email,
+              if (username != null && username.isNotEmpty) 'username': username,
+            }),
+          )
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode == 409) {
+        return (username: '', conflict: true);
+      }
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        final user = decoded['user'] as Map<String, dynamic>?;
+        return (
+          username: user?['username']?.toString() ?? '',
+          conflict: false,
+        );
+      }
+    } catch (_) {}
+    return (username: username ?? '', conflict: false);
+  }
+
+  /// Searches registered app users by `@username`, name, or email.
+  Future<List<({String name, String username, String email})>> searchUsers(
+    String query,
+  ) async {
+    if (!isConfigured || query.trim().length < 2) return const [];
+    try {
+      final uri = Uri.parse('$_baseUrl/api/users/search')
+          .replace(queryParameters: {'q': query.trim()});
+      final res = await _client.get(uri).timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        final list = decoded['users'] as List<dynamic>? ?? const [];
+        return list.whereType<Map<String, dynamic>>().map((u) {
+          return (
+            name: u['name']?.toString() ?? 'User',
+            username: u['username']?.toString() ?? '',
+            email: u['email']?.toString() ?? '',
+          );
+        }).toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
+
   Future<void> _postOrPatch(
     String method,
     String path,

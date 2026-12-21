@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_strings.dart';
@@ -24,6 +26,7 @@ class AppState extends ChangeNotifier {
   double _monthlyCap = 2400.00;
   String _userName = 'User';
   String _userEmail = '';
+  String _username = '';
   String _avatarUrl = '';
   String _currencySymbol = '\$';
   String _languageCode = 'en';
@@ -69,6 +72,7 @@ class AppState extends ChangeNotifier {
   double get monthlyCap => _monthlyCap;
   String get userName => _userName;
   String get userEmail => _userEmail;
+  String get username => _username;
   String get avatarUrl => _avatarUrl;
   String get currencySymbol => _currencySymbol;
   String get languageCode => _languageCode;
@@ -316,6 +320,7 @@ class AppState extends ChangeNotifier {
     _needsSmartSetup = false;
     notifyListeners();
     _saveAuthSession();
+    _ensureUsernameRegistered();
   }
 
   void signUp({required String name, required String email}) {
@@ -326,6 +331,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     _saveAuthSession();
     apiClient.signUp(_userName, _userEmail);
+    _ensureUsernameRegistered();
   }
 
   void restoreAuthSession() {
@@ -337,6 +343,71 @@ class AppState extends ChangeNotifier {
     _needsSmartSetup = false;
     notifyListeners();
     _saveAuthSession();
+    _ensureUsernameRegistered();
+  }
+
+  static const _nativeChannel =
+      MethodChannel('com.example.expense_split_app/native_bridge');
+
+  Future<void> _ensureUsernameRegistered() async {
+    if (_userEmail.isEmpty) return;
+    if (_username.isEmpty) {
+      final base = _userEmail
+          .split('@')
+          .first
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^a-z0-9_]'), '');
+      _username = base.isEmpty ? 'user' : base;
+      notifyListeners();
+    }
+    final res = await apiClient.registerUser(
+      name: _userName,
+      email: _userEmail,
+    );
+    if (res.username.isNotEmpty) {
+      _username = res.username;
+      notifyListeners();
+      _saveStringPref(_usernamePrefKey, _username);
+    }
+  }
+
+  Future<bool> updateUsername(String desired) async {
+    final clean = desired
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'^@+'), '')
+        .replaceAll(RegExp(r'[^a-z0-9_]'), '');
+    if (clean.length < 3) return false;
+    final res = await apiClient.registerUser(
+      name: _userName,
+      email: _userEmail,
+      username: clean,
+    );
+    if (res.conflict) return false;
+    _username = res.username.isNotEmpty ? res.username : clean;
+    notifyListeners();
+    _saveStringPref(_usernamePrefKey, _username);
+    return true;
+  }
+
+  Future<void> shareInvite(String friendName) async {
+    final handle = _username.isNotEmpty
+        ? _username
+        : _userEmail.split('@').first;
+    final inviteUrl = Uri.parse('https://expense-split-backend-3h5w.onrender.com/invite')
+        .replace(queryParameters: {
+      if (handle.isNotEmpty) 'by': handle,
+      if (friendName.trim().isNotEmpty) 'friend': friendName.trim(),
+    }).toString();
+    final message =
+        'Hey ${friendName.trim().isNotEmpty ? friendName.trim() : 'there'}! '
+        'I added you on Expense & Split to share our bills. '
+        'Join & search my handle @${handle.isNotEmpty ? handle : 'friend'}: $inviteUrl';
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await _nativeChannel.invokeMethod<void>('shareText', {'text': message});
+      } catch (_) {}
+    }
   }
 
   void skipOnboarding() {
@@ -388,6 +459,7 @@ class AppState extends ChangeNotifier {
   static const _authPrefKey = 'veloce_is_authenticated';
   static const _namePrefKey = 'veloce_user_name';
   static const _emailPrefKey = 'veloce_user_email';
+  static const _usernamePrefKey = 'veloce_username';
   static const _avatarPrefKey = 'veloce_avatar_url';
   static const _currencyPrefKey = 'veloce_currency_symbol';
   static const _langPrefKey = 'veloce_language_code';
@@ -419,9 +491,13 @@ class AppState extends ChangeNotifier {
         _needsSmartSetup = false;
         final savedName = prefs.getString(_namePrefKey);
         final savedEmail = prefs.getString(_emailPrefKey);
+        final savedUsername = prefs.getString(_usernamePrefKey);
         final savedAvatar = prefs.getString(_avatarPrefKey);
         if (savedName != null && savedName.isNotEmpty) _userName = savedName;
         if (savedEmail != null && savedEmail.isNotEmpty) _userEmail = savedEmail;
+        if (savedUsername != null && savedUsername.isNotEmpty) {
+          _username = savedUsername;
+        }
         if (savedAvatar != null && savedAvatar.isNotEmpty) _avatarUrl = savedAvatar;
       }
 
