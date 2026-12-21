@@ -94,13 +94,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: CircleAvatar(
                 radius: 22,
                 backgroundColor: palette.surfaceHigh,
-                child: Text(
-                  appState.userInitials,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: palette.primaryText,
-                  ),
-                ),
+                backgroundImage: appState.avatarUrl.isNotEmpty
+                    ? NetworkImage(appState.avatarUrl)
+                    : null,
+                child: appState.avatarUrl.isNotEmpty
+                    ? null
+                    : Text(
+                        appState.userInitials,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: palette.primaryText,
+                        ),
+                      ),
               ),
             ),
             const SizedBox(width: 12),
