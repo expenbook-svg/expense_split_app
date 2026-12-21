@@ -125,11 +125,15 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Split ${expense.totalParticipants} ways',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: VelocePalette.of(context).primaryText,
+                      Flexible(
+                        child: Text(
+                          expense.groupName.isNotEmpty
+                              ? '${expense.groupName} · Split ${expense.totalParticipants} ways'
+                              : 'Split ${expense.totalParticipants} ways',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: VelocePalette.of(context).primaryText,
+                          ),
                         ),
                       ),
                       Text(

@@ -29,6 +29,8 @@ class Expense {
     this.splitFriendIds = const [],
     this.paidByMe = true,
     this.receiptUrl = '',
+    this.groupId = '',
+    this.groupName = '',
   });
 
   final String id;
@@ -40,6 +42,8 @@ class Expense {
   final List<String> splitFriendIds;
   final bool paidByMe;
   final String receiptUrl;
+  final String groupId;
+  final String groupName;
 
   bool get isSplit => splitFriendIds.isNotEmpty;
 

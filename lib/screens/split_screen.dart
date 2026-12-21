@@ -755,6 +755,7 @@ class _GroupDetailScreen extends StatelessWidget {
             .where((f) => currentGroup.memberIds.contains(f.id))
             .toList();
         final groupExpenses = appState.expenses.where((e) {
+          if (e.groupId.isNotEmpty) return e.groupId == currentGroup.id;
           if (!e.isSplit) return false;
           if (currentGroup.memberIds.isEmpty) return false;
           return e.splitFriendIds.every(currentGroup.memberIds.contains);
@@ -984,7 +985,9 @@ class _GroupDetailScreen extends StatelessWidget {
                             context,
                             appState,
                             startWithSplit: true,
-                            initialSplitFriendIds: group.memberIds,
+                            initialSplitFriendIds: currentGroup.memberIds,
+                            initialGroupId: currentGroup.id,
+                            initialGroupName: currentGroup.name,
                           ),
                           icon: const Icon(Icons.add_rounded),
                           label: const Text('Add Group Expense'),

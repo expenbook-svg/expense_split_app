@@ -25,6 +25,8 @@ Future<void> showAddExpenseSheet(
   ExpenseCategory? initialCategory,
   String? initialReceiptPath,
   List<String>? initialSplitFriendIds,
+  String? initialGroupId,
+  String? initialGroupName,
 }) {
   return Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
@@ -38,6 +40,8 @@ Future<void> showAddExpenseSheet(
         initialCategory: initialCategory,
         initialReceiptPath: initialReceiptPath,
         initialSplitFriendIds: initialSplitFriendIds,
+        initialGroupId: initialGroupId,
+        initialGroupName: initialGroupName,
       ),
     ),
   );
@@ -54,6 +58,8 @@ class AddExpenseSheet extends StatefulWidget {
     this.initialCategory,
     this.initialReceiptPath,
     this.initialSplitFriendIds,
+    this.initialGroupId,
+    this.initialGroupName,
   });
 
   final AppState appState;
@@ -64,6 +70,8 @@ class AddExpenseSheet extends StatefulWidget {
   final ExpenseCategory? initialCategory;
   final String? initialReceiptPath;
   final List<String>? initialSplitFriendIds;
+  final String? initialGroupId;
+  final String? initialGroupName;
 
   @override
   State<AddExpenseSheet> createState() => _AddExpenseSheetState();
@@ -413,6 +421,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       splitFriendIds:
           _splitEnabled ? _selectedFriendIds.toList() : [],
       localReceiptPath: _scannedReceipt?.imagePath ?? '',
+      groupId: widget.initialGroupId ?? '',
+      groupName: widget.initialGroupName ?? '',
     );
 
     final sym = widget.appState.currencySymbol;

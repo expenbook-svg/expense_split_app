@@ -628,6 +628,8 @@ class AppState extends ChangeNotifier {
                 const [],
             paidByMe: e['paidByMe'] as bool? ?? true,
             receiptUrl: e['receiptUrl']?.toString() ?? '',
+            groupId: e['groupId']?.toString() ?? '',
+            groupName: e['groupName']?.toString() ?? '',
           );
         }).toList();
       }
@@ -742,6 +744,8 @@ class AppState extends ChangeNotifier {
                   'splitFriendIds': e.splitFriendIds,
                   'paidByMe': e.paidByMe,
                   'receiptUrl': e.receiptUrl,
+                  'groupId': e.groupId,
+                  'groupName': e.groupName,
                 })
             .toList()),
       );
@@ -821,6 +825,8 @@ class AppState extends ChangeNotifier {
     List<String> splitFriendIds = const [],
     bool paidByMe = true,
     String localReceiptPath = '',
+    String groupId = '',
+    String groupName = '',
   }) {
     if (amount <= 0) return;
 
@@ -834,6 +840,8 @@ class AppState extends ChangeNotifier {
       splitFriendIds: List.unmodifiable(splitFriendIds),
       paidByMe: paidByMe,
       receiptUrl: localReceiptPath,
+      groupId: groupId,
+      groupName: groupName,
     );
 
     _expenses = [expense, ..._expenses];
@@ -900,6 +908,8 @@ class AppState extends ChangeNotifier {
             splitFriendIds: e.splitFriendIds,
             paidByMe: e.paidByMe,
             receiptUrl: receiptUrl,
+            groupId: e.groupId,
+            groupName: e.groupName,
           );
         }).toList();
         notifyListeners();

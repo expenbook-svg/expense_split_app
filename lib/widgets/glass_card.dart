@@ -197,7 +197,13 @@ class ExpenseTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${categoryLabel ?? expense.category.label} · ${formatRelativeDate(expense.date)}',
+                  [
+                    categoryLabel ?? expense.category.label,
+                    if (expense.groupName.isNotEmpty) expense.groupName,
+                    formatRelativeDate(expense.date),
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
                     color: palette.onSurfaceVariant,
