@@ -12,5 +12,9 @@ services:
         value: 22
       - key: DATABASE_URL
         sync: false
+      - key: SUPABASE_URL
+        value: https://hmixsbizskmduydkqadu.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
       - key: GEMINI_API_KEY
         sync: false

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../models/expense.dart';
 
@@ -97,6 +99,7 @@ class ApiClient {
     required String note,
     required List<String> splitFriendIds,
     required bool paidByMe,
+    String receiptUrl = '',
   }) async {
     await _postOrPatch('POST', '/api/expenses', {
       'title': title,
@@ -105,7 +108,37 @@ class ApiClient {
       'note': note,
       'splitFriendIds': splitFriendIds,
       'paidByMe': paidByMe,
+      'receiptUrl': receiptUrl,
     });
+  }
+
+  /// Uploads a receipt image to Supabase Storage `receipts` bucket via backend.
+  Future<String> uploadReceipt(String localFilePath) async {
+    if (!isConfigured || kIsWeb || localFilePath.isEmpty) return '';
+    try {
+      final file = File(localFilePath);
+      if (!await file.exists()) return '';
+      final bytes = await file.readAsBytes();
+      final res = await _client
+          .post(
+            Uri.parse('$_baseUrl/api/storage/upload'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'bucket': 'receipts',
+              'fileName': localFilePath.split(Platform.pathSeparator).last,
+              'mimeType': 'image/jpeg',
+              'base64Data': base64Encode(bytes),
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode == 201) {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        return decoded['publicUrl']?.toString() ?? '';
+      }
+      return '';
+    } catch (_) {
+      return '';
+    }
   }
 
   Future<void> deleteExpense(String id) async {

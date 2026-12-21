@@ -17,7 +17,8 @@ export class PgStore {
         name TEXT NOT NULL,
         email TEXT NOT NULL,
         monthly_cap DOUBLE PRECISION NOT NULL DEFAULT 2400,
-        currency_symbol TEXT NOT NULL DEFAULT '$'
+        currency_symbol TEXT NOT NULL DEFAULT '$',
+        avatar_url TEXT NOT NULL DEFAULT ''
       );
 
       CREATE TABLE IF NOT EXISTS expenses (
@@ -28,14 +29,16 @@ export class PgStore {
         date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         note TEXT NOT NULL DEFAULT '',
         split_friend_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
-        paid_by_me BOOLEAN NOT NULL DEFAULT TRUE
+        paid_by_me BOOLEAN NOT NULL DEFAULT TRUE,
+        receipt_url TEXT NOT NULL DEFAULT ''
       );
 
       CREATE TABLE IF NOT EXISTS friends (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         initials TEXT NOT NULL,
-        net_balance DOUBLE PRECISION NOT NULL DEFAULT 0
+        net_balance DOUBLE PRECISION NOT NULL DEFAULT 0,
+        avatar_url TEXT NOT NULL DEFAULT ''
       );
 
       CREATE TABLE IF NOT EXISTS split_groups (
@@ -95,9 +98,9 @@ export class PgStore {
 
   async getState() {
     const [pRes, eRes, fRes, gRes] = await Promise.all([
-      this.pool.query('SELECT name, email, monthly_cap, currency_symbol FROM profiles WHERE id = $1', ['default']),
-      this.pool.query('SELECT id, title, amount, category, date, note, split_friend_ids, paid_by_me FROM expenses ORDER BY date DESC'),
-      this.pool.query('SELECT id, name, initials, net_balance FROM friends ORDER BY name ASC'),
+      this.pool.query('SELECT name, email, monthly_cap, currency_symbol, avatar_url FROM profiles WHERE id = $1', ['default']),
+      this.pool.query('SELECT id, title, amount, category, date, note, split_friend_ids, paid_by_me, receipt_url FROM expenses ORDER BY date DESC'),
+      this.pool.query('SELECT id, name, initials, net_balance, avatar_url FROM friends ORDER BY name ASC'),
       this.pool.query('SELECT id, name, member_count, settled_count, net_balance FROM split_groups ORDER BY name ASC'),
     ]);
 
@@ -106,6 +109,7 @@ export class PgStore {
       email: 'maya.chen@veloce.app',
       monthly_cap: 2400,
       currency_symbol: '$',
+      avatar_url: '',
     };
 
     return {
@@ -114,6 +118,7 @@ export class PgStore {
         email: p.email,
         monthlyCap: Number(p.monthly_cap),
         currencySymbol: p.currency_symbol,
+        avatarUrl: p.avatar_url || '',
       },
       expenses: eRes.rows.map((r) => ({
         id: r.id,
@@ -124,12 +129,14 @@ export class PgStore {
         note: r.note,
         splitFriendIds: Array.isArray(r.split_friend_ids) ? r.split_friend_ids : [],
         paidByMe: Boolean(r.paid_by_me),
+        receiptUrl: r.receipt_url || '',
       })),
       friends: fRes.rows.map((r) => ({
         id: r.id,
         name: r.name,
         initials: r.initials,
         netBalance: Number(r.net_balance),
+        avatarUrl: r.avatar_url || '',
       })),
       groups: gRes.rows.map((r) => ({
         id: r.id,
@@ -156,13 +163,13 @@ export class PgStore {
     return updated;
   }
 
-  async addExpense({ title, amount, category, note, splitFriendIds, paidByMe }) {
+  async addExpense({ title, amount, category, note, splitFriendIds, paidByMe, receiptUrl = '' }) {
     const id = `exp-${Date.now()}`;
     const date = new Date().toISOString();
     await this.pool.query(
-      `INSERT INTO expenses (id, title, amount, category, date, note, split_friend_ids, paid_by_me)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
-      [id, title, amount, category, date, note, JSON.stringify(splitFriendIds), paidByMe],
+      `INSERT INTO expenses (id, title, amount, category, date, note, split_friend_ids, paid_by_me, receipt_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9)`,
+      [id, title, amount, category, date, note, JSON.stringify(splitFriendIds), paidByMe, receiptUrl],
     );
 
     if (splitFriendIds.length > 0) {

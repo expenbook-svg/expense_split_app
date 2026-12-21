@@ -206,6 +206,7 @@ class AppState extends ChangeNotifier {
                   .toList() ??
               const [],
           paidByMe: e['paidByMe'] as bool? ?? true,
+          receiptUrl: e['receiptUrl']?.toString() ?? '',
         );
       }).toList();
     }
@@ -314,6 +315,7 @@ class AppState extends ChangeNotifier {
     String note = '',
     List<String> splitFriendIds = const [],
     bool paidByMe = true,
+    String localReceiptPath = '',
   }) {
     if (amount <= 0) return;
 
@@ -329,14 +331,7 @@ class AppState extends ChangeNotifier {
     );
 
     _expenses = [expense, ..._expenses];
-    apiClient.createExpense(
-      title: expense.title,
-      amount: expense.amount,
-      category: expense.category,
-      note: expense.note,
-      splitFriendIds: expense.splitFriendIds,
-      paidByMe: expense.paidByMe,
-    );
+    _persistExpenseWithOptionalReceipt(expense, localReceiptPath);
 
     // Update friend balances when the expense is split.
     if (splitFriendIds.isNotEmpty) {
@@ -349,6 +344,25 @@ class AppState extends ChangeNotifier {
     }
 
     notifyListeners();
+  }
+
+  Future<void> _persistExpenseWithOptionalReceipt(
+    Expense expense,
+    String localReceiptPath,
+  ) async {
+    String receiptUrl = '';
+    if (localReceiptPath.isNotEmpty) {
+      receiptUrl = await apiClient.uploadReceipt(localReceiptPath);
+    }
+    await apiClient.createExpense(
+      title: expense.title,
+      amount: expense.amount,
+      category: expense.category,
+      note: expense.note,
+      splitFriendIds: expense.splitFriendIds,
+      paidByMe: expense.paidByMe,
+      receiptUrl: receiptUrl,
+    );
   }
 
   void deleteExpense(String id) {

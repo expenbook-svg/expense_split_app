@@ -278,6 +278,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       note: note,
       splitFriendIds:
           _splitEnabled ? _selectedFriendIds.toList() : [],
+      localReceiptPath: _scannedReceipt?.imagePath ?? '',
     );
 
     Navigator.of(context).pop();

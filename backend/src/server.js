@@ -8,7 +8,7 @@ const app = express();
 const PORT = Number(process.env.PORT || 3000);
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '8mb' }));
 
 let pgStore = null;
 if (process.env.DATABASE_URL) {
@@ -99,7 +99,7 @@ app.get('/api/expenses', async (_req, res) => {
 });
 
 app.post('/api/expenses', async (req, res) => {
-  const { title, amount, category = 'other', note = '', splitFriendIds = [], paidByMe = true } =
+  const { title, amount, category = 'other', note = '', splitFriendIds = [], paidByMe = true, receiptUrl = '' } =
     req.body ?? {};
 
   const numericAmount = Number(amount);
@@ -118,6 +118,7 @@ app.post('/api/expenses', async (req, res) => {
       note: String(note || ''),
       splitFriendIds: friendIds,
       paidByMe: Boolean(paidByMe),
+      receiptUrl: String(receiptUrl || ''),
     });
     return res.status(201).json(created);
   }
@@ -210,6 +211,55 @@ app.post('/api/splits/groups', async (req, res) => {
   db.groups.push(group);
   writeDb(db);
   return res.status(201).json({ group });
+});
+
+app.post('/api/storage/upload', async (req, res) => {
+  const { bucket, fileName, mimeType = 'image/jpeg', base64Data } = req.body ?? {};
+  if (bucket !== 'receipts' && bucket !== 'avatars') {
+    return res.status(400).json({ error: 'Bucket must be receipts or avatars' });
+  }
+  if (!base64Data || !fileName) {
+    return res.status(400).json({ error: 'fileName and base64Data are required' });
+  }
+
+  const supabaseUrl = process.env.SUPABASE_URL || 'https://hmixsbizskmduydkqadu.supabase.co';
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) {
+    return res.status(503).json({
+      error: 'SUPABASE_SERVICE_ROLE_KEY is not configured on Render',
+    });
+  }
+
+  const safeName = String(fileName).replace(/[^a-zA-Z0-9._-]/g, '_');
+  const monthPrefix = new Date().toISOString().slice(0, 7);
+  const objectPath = bucket === 'receipts' ? `${monthPrefix}/${Date.now()}_${safeName}` : `${Date.now()}_${safeName}`;
+  const buffer = Buffer.from(String(base64Data), 'base64');
+
+  try {
+    const uploadRes = await fetch(
+      `${supabaseUrl}/storage/v1/object/${bucket}/${objectPath}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${serviceKey}`,
+          apikey: serviceKey,
+          'Content-Type': String(mimeType),
+          'x-upsert': 'true',
+        },
+        body: buffer,
+      },
+    );
+    if (!uploadRes.ok) {
+      const errText = await uploadRes.text();
+      return res.status(uploadRes.status).json({ error: errText });
+    }
+    const publicUrl = bucket === 'avatars'
+      ? `${supabaseUrl}/storage/v1/object/public/avatars/${objectPath}`
+      : `${supabaseUrl}/storage/v1/object/authenticated/receipts/${objectPath}`;
+    return res.status(201).json({ bucket, path: objectPath, publicUrl });
+  } catch (err) {
+    return res.status(502).json({ error: String(err) });
+  }
 });
 
 app.post('/api/ai/coach', async (req, res) => {
