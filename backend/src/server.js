@@ -236,16 +236,19 @@ app.post('/api/storage/upload', async (req, res) => {
   const buffer = Buffer.from(String(base64Data), 'base64');
 
   try {
+    const storageHeaders = {
+      apikey: serviceKey,
+      'Content-Type': String(mimeType),
+      'x-upsert': 'true',
+      ...(serviceKey.startsWith('sb_secret_')
+          ? {}
+          : { Authorization: `Bearer ${serviceKey}` }),
+    };
     const uploadRes = await fetch(
       `${supabaseUrl}/storage/v1/object/${bucket}/${objectPath}`,
       {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${serviceKey}`,
-          apikey: serviceKey,
-          'Content-Type': String(mimeType),
-          'x-upsert': 'true',
-        },
+        headers: storageHeaders,
         body: buffer,
       },
     );
