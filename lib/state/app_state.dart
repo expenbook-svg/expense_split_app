@@ -96,6 +96,78 @@ class AppState extends ChangeNotifier {
       .where((f) => f.netBalance > 0)
       .fold(0.0, (sum, f) => sum + f.netBalance);
 
+  /// Real financial health score breakdown (0-100) from setup & spending stats.
+  List<({String label, int points, int maxPoints, bool done})>
+      get healthScoreBreakdown {
+    final signedIn = _userEmail.isNotEmpty;
+    final hasAvatar = _avatarUrl.isNotEmpty;
+    final hasCap = _monthlyCap > 0;
+
+    final int trackingPts = _expenses.length >= 3
+        ? 20
+        : (_expenses.isNotEmpty ? 10 : 0);
+
+    final double rawRatio = _monthlyCap <= 0 ? 0 : totalSpent / _monthlyCap;
+    final int disciplinePts;
+    if (_expenses.isEmpty) {
+      disciplinePts = 0;
+    } else if (rawRatio <= 0.70) {
+      disciplinePts = 30;
+    } else if (rawRatio <= 0.85) {
+      disciplinePts = 24;
+    } else if (rawRatio <= 1.00) {
+      disciplinePts = 15;
+    } else {
+      disciplinePts = 5;
+    }
+
+    final int splitPts = _friends.isEmpty
+        ? 5
+        : (totalYouOwe == 0 ? 10 : 4);
+
+    return [
+      (
+        label: 'Account Signed In',
+        points: signedIn ? 15 : 0,
+        maxPoints: 15,
+        done: signedIn,
+      ),
+      (
+        label: 'Profile Photo Uploaded',
+        points: hasAvatar ? 10 : 0,
+        maxPoints: 10,
+        done: hasAvatar,
+      ),
+      (
+        label: 'Monthly Budget Cap Set',
+        points: hasCap ? 15 : 0,
+        maxPoints: 15,
+        done: hasCap,
+      ),
+      (
+        label: 'Expense Tracking (3+ logged)',
+        points: trackingPts,
+        maxPoints: 20,
+        done: _expenses.length >= 3,
+      ),
+      (
+        label: 'Budget Discipline',
+        points: disciplinePts,
+        maxPoints: 30,
+        done: _expenses.isNotEmpty && rawRatio <= 0.85,
+      ),
+      (
+        label: 'Split Settlement Hygiene',
+        points: splitPts,
+        maxPoints: 10,
+        done: _friends.isNotEmpty && totalYouOwe == 0,
+      ),
+    ];
+  }
+
+  int get healthScore =>
+      healthScoreBreakdown.fold(0, (sum, item) => sum + item.points);
+
   double get totalYouOwe => _friends
       .where((f) => f.netBalance < 0)
       .fold(0.0, (sum, f) => sum + f.netBalance.abs());

@@ -250,7 +250,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  'Health Score 84/100',
+                                  'Health Score ${appState.healthScore}/100',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,

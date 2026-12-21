@@ -69,6 +69,72 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  void _showHealthBreakdown(BuildContext context) {
+    final appState = widget.appState;
+    final palette = VelocePalette.of(context);
+    final items = appState.healthScoreBreakdown;
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: palette.surface,
+        title: Text('Health Score · ${appState.healthScore}/100'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: items
+              .map(
+                (item) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      Icon(
+                        item.done
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        size: 18,
+                        color: item.done
+                            ? palette.primaryText
+                            : palette.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          item.label,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: palette.onSurface,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${item.points}/${item.maxPoints}',
+                        style: VeloceTheme.tabularNumber.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: item.done
+                              ? palette.primaryText
+                              : palette.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            style: FilledButton.styleFrom(
+              backgroundColor: VeloceColors.electricMint,
+              foregroundColor: VeloceColors.onPrimaryContainer,
+            ),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showCurrencySheet(BuildContext context) {
     final appState = widget.appState;
     showModalBottomSheet<void>(
@@ -316,33 +382,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: palette.surfaceHigh,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: VeloceColors.electricMint.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.verified_rounded,
-                    size: 14,
-                    color: palette.primaryText,
+            InkWell(
+              onTap: () => _showHealthBreakdown(context),
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: palette.surfaceHigh,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: VeloceColors.electricMint.withValues(alpha: 0.35),
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '84/100',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.verified_rounded,
+                      size: 14,
                       color: palette.primaryText,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    Text(
+                      '${appState.healthScore}/100',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: palette.primaryText,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(width: 6),
