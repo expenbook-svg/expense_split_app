@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_strings.dart';
@@ -366,6 +367,9 @@ class AppState extends ChangeNotifier {
   static const _avatarPrefKey = 'veloce_avatar_url';
   static const _currencyPrefKey = 'veloce_currency_symbol';
   static const _langPrefKey = 'veloce_language_code';
+  static const _expensesPrefKey = 'veloce_expenses_json';
+  static const _friendsPrefKey = 'veloce_friends_json';
+  static const _groupsPrefKey = 'veloce_groups_json';
 
   Future<void> loadPreferences() async {
     try {
@@ -395,6 +399,61 @@ class AppState extends ChangeNotifier {
         if (savedEmail != null && savedEmail.isNotEmpty) _userEmail = savedEmail;
         if (savedAvatar != null && savedAvatar.isNotEmpty) _avatarUrl = savedAvatar;
       }
+
+      final rawExp = prefs.getString(_expensesPrefKey);
+      if (rawExp != null && rawExp.isNotEmpty) {
+        final list = jsonDecode(rawExp) as List<dynamic>;
+        _expenses = list.whereType<Map<String, dynamic>>().map((e) {
+          final catName = e['category']?.toString() ?? 'other';
+          final cat = ExpenseCategory.values.firstWhere(
+            (c) => c.name == catName,
+            orElse: () => ExpenseCategory.other,
+          );
+          return Expense(
+            id: e['id']?.toString() ?? '',
+            title: e['title']?.toString() ?? 'Expense',
+            amount: (e['amount'] as num?)?.toDouble() ?? 0.0,
+            category: cat,
+            date: DateTime.tryParse(e['date']?.toString() ?? '') ??
+                DateTime.now(),
+            note: e['note']?.toString() ?? '',
+            splitFriendIds: (e['splitFriendIds'] as List<dynamic>?)
+                    ?.map((id) => id.toString())
+                    .toList() ??
+                const [],
+            paidByMe: e['paidByMe'] as bool? ?? true,
+            receiptUrl: e['receiptUrl']?.toString() ?? '',
+          );
+        }).toList();
+      }
+
+      final rawFriends = prefs.getString(_friendsPrefKey);
+      if (rawFriends != null && rawFriends.isNotEmpty) {
+        final list = jsonDecode(rawFriends) as List<dynamic>;
+        _friends = list.whereType<Map<String, dynamic>>().map((f) {
+          return FriendBalance(
+            id: f['id']?.toString() ?? '',
+            name: f['name']?.toString() ?? 'Friend',
+            initials: f['initials']?.toString() ?? 'FR',
+            netBalance: (f['netBalance'] as num?)?.toDouble() ?? 0.0,
+          );
+        }).toList();
+      }
+
+      final rawGroups = prefs.getString(_groupsPrefKey);
+      if (rawGroups != null && rawGroups.isNotEmpty) {
+        final list = jsonDecode(rawGroups) as List<dynamic>;
+        _groups = list.whereType<Map<String, dynamic>>().map((g) {
+          return SplitGroup(
+            id: g['id']?.toString() ?? '',
+            name: g['name']?.toString() ?? 'Group',
+            icon: Icons.groups_rounded,
+            memberCount: (g['memberCount'] as num?)?.toInt() ?? 2,
+            settledCount: (g['settledCount'] as num?)?.toInt() ?? 0,
+            netBalance: (g['netBalance'] as num?)?.toDouble() ?? 0.0,
+          );
+        }).toList();
+      }
       notifyListeners();
     } catch (_) {
       // Ignore storage errors in tests or unsupported environments.
@@ -422,6 +481,51 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       // Ignore storage errors in tests or unsupported environments.
     }
+  }
+
+  Future<void> _saveLocalData() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _expensesPrefKey,
+        jsonEncode(_expenses
+            .map((e) => {
+                  'id': e.id,
+                  'title': e.title,
+                  'amount': e.amount,
+                  'category': e.category.name,
+                  'date': e.date.toIso8601String(),
+                  'note': e.note,
+                  'splitFriendIds': e.splitFriendIds,
+                  'paidByMe': e.paidByMe,
+                  'receiptUrl': e.receiptUrl,
+                })
+            .toList()),
+      );
+      await prefs.setString(
+        _friendsPrefKey,
+        jsonEncode(_friends
+            .map((f) => {
+                  'id': f.id,
+                  'name': f.name,
+                  'initials': f.initials,
+                  'netBalance': f.netBalance,
+                })
+            .toList()),
+      );
+      await prefs.setString(
+        _groupsPrefKey,
+        jsonEncode(_groups
+            .map((g) => {
+                  'id': g.id,
+                  'name': g.name,
+                  'memberCount': g.memberCount,
+                  'settledCount': g.settledCount,
+                  'netBalance': g.netBalance,
+                })
+            .toList()),
+      );
+    } catch (_) {}
   }
 
   Future<void> _saveThemeMode() async {
@@ -485,6 +589,7 @@ class AppState extends ChangeNotifier {
     }
 
     notifyListeners();
+    _saveLocalData();
   }
 
   Future<void> _persistExpenseWithOptionalReceipt(
@@ -509,6 +614,7 @@ class AppState extends ChangeNotifier {
   void deleteExpense(String id) {
     _expenses = _expenses.where((e) => e.id != id).toList();
     notifyListeners();
+    _saveLocalData();
     apiClient.deleteExpense(id);
   }
 
@@ -517,6 +623,7 @@ class AppState extends ChangeNotifier {
         .map((f) => f.id == friendId ? f.copyWith(netBalance: 0) : f)
         .toList();
     notifyListeners();
+    _saveLocalData();
     apiClient.settleFriend(friendId);
   }
 
@@ -539,11 +646,14 @@ class AppState extends ChangeNotifier {
       ),
     ];
     notifyListeners();
+    _saveLocalData();
+    apiClient.addFriend(trimmed);
   }
 
   void addGroup(String name, int memberCount) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
+    final count = memberCount.clamp(2, 20);
 
     _groups = [
       ..._groups,
@@ -551,11 +661,13 @@ class AppState extends ChangeNotifier {
         id: 'g-${DateTime.now().microsecondsSinceEpoch}',
         name: trimmed,
         icon: Icons.groups_rounded,
-        memberCount: memberCount.clamp(2, 20),
+        memberCount: count,
         settledCount: 0,
         netBalance: 0,
       ),
     ];
     notifyListeners();
+    _saveLocalData();
+    apiClient.addGroup(trimmed, count);
   }
 }
