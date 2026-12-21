@@ -506,7 +506,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 child: Column(
                   children: [
                     Text(
-                      'AI Auto-Tagged Expense',
+                      strings.aiAutoTagged,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -578,9 +578,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               TextField(
                 controller: _titleController,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  hintText: 'Title (e.g. Brunch & coffee)',
-                  prefixIcon: Icon(Icons.edit_note_rounded, size: 20),
+                decoration: InputDecoration(
+                  hintText: strings.titleHint,
+                  prefixIcon: const Icon(Icons.edit_note_rounded, size: 20),
                 ),
               ),
               const SizedBox(height: 10),
@@ -589,7 +589,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 textCapitalization: TextCapitalization.words,
                 onChanged: _onLocationChanged,
                 decoration: InputDecoration(
-                  hintText: 'Place / Shop (optional)',
+                  hintText: strings.locationHint,
                   prefixIcon:
                       const Icon(Icons.location_on_outlined, size: 20),
                   suffixIcon: IconButton(

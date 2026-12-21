@@ -174,6 +174,22 @@ class AppStrings {
   String get scanLabel => _pick('Scan', 'स्कैन', 'Escanear', 'Scanner');
   String get voiceLabel => _pick('Voice', 'आवाज़', 'Voz', 'Voix');
   String get saveExpense => _pick('Save Expense', 'खर्च सहेजें', 'Guardar gasto', 'Enregistrer');
+  String get monthlySpendVsLimit => _pick('Monthly Spend vs Limit', 'मासिक खर्च बनाम सीमा', 'Gasto mensual vs límite', 'Dépenses vs plafond');
+  String get nearLimit => _pick('Near Limit', 'सीमा के पास', 'Cerca del límite', 'Proche du plafond');
+  String get youAreOwed => _pick('You Are Owed', 'आपको मिलने वाला', 'Te deben', 'On vous doit');
+  String get sharedGroups => _pick('Shared Groups', 'साझा समूह', 'Grupos compartidos', 'Groupes partagés');
+  String get newGroup => _pick('New Group', 'नया समूह', 'Nuevo grupo', 'Nouveau groupe');
+  String get aiAutoTagged => _pick('AI Auto-Tagged Expense', 'AI ऑटो-टैग खर्च', 'Gasto etiquetado por IA', 'Dépense taguée par IA');
+  String get titleHint => _pick('Title (e.g. Brunch & coffee)', 'शीर्षक (जैसे कॉफ़ी)', 'Título (ej. Almuerzo)', 'Titre (ex. Café)');
+  String get locationHint => _pick('Place / Shop (optional)', 'स्थान / दुकान (वैकल्पिक)', 'Lugar / Tienda (opcional)', 'Lieu / Boutique (optionnel)');
+
+  String budgetCategoryName(String name) => switch (name) {
+        'Dining' => categoryLabel(ExpenseCategory.dining),
+        'Food & Drink' => categoryLabel(ExpenseCategory.food),
+        'Groceries' => categoryLabel(ExpenseCategory.groceries),
+        'Travel' => categoryLabel(ExpenseCategory.travel),
+        _ => name,
+      };
 
   String categoryLabel(ExpenseCategory category) => switch (category) {
         ExpenseCategory.food => _pick('Food & Drink', 'खाना और पेय', 'Comida y bebida', 'Repas et boissons'),

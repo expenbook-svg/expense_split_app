@@ -83,6 +83,7 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = widget.appState.strings;
     final filtered = _budgets.where((b) {
       final ratio = b.spent / b.limit;
       if (_filter == 1) return ratio >= 0.8;
@@ -92,7 +93,7 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Category Budgets'),
+        title: Text(strings.categoryBudgets),
         actions: [
           IconButton(
             onPressed: _addBudgetDialog,
@@ -117,7 +118,7 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Monthly Spend vs Limit',
+                            strings.monthlySpendVsLimit,
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -125,7 +126,7 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
                             ),
                           ),
                           Text(
-                            '${widget.appState.daysLeftInMonth} days left',
+                            strings.daysLeft(widget.appState.daysLeftInMonth),
                             style: TextStyle(
                               fontSize: 12,
                               color: VelocePalette.of(context).primaryText,
@@ -151,19 +152,19 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
                 Row(
                   children: [
                     _TabChip(
-                      label: 'All',
+                      label: strings.filterAll,
                       selected: _filter == 0,
                       onTap: () => setState(() => _filter = 0),
                     ),
                     const SizedBox(width: 8),
                     _TabChip(
-                      label: 'Near Limit',
+                      label: strings.nearLimit,
                       selected: _filter == 1,
                       onTap: () => setState(() => _filter = 1),
                     ),
                     const SizedBox(width: 8),
                     _TabChip(
-                      label: 'On Track',
+                      label: strings.onTrack,
                       selected: _filter == 2,
                       onTap: () => setState(() => _filter = 2),
                     ),
@@ -193,7 +194,7 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  item.name,
+                                  strings.budgetCategoryName(item.name),
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,

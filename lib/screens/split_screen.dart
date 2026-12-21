@@ -147,7 +147,7 @@ class SplitScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'You Are Owed',
+                      appState.strings.youAreOwed,
                       style: TextStyle(
                         fontSize: 12,
                         color: VelocePalette.of(context).onSurfaceVariant,
@@ -280,7 +280,7 @@ class SplitScreen extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Shared Groups',
+              appState.strings.sharedGroups,
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
@@ -290,7 +290,7 @@ class SplitScreen extends StatelessWidget {
             TextButton.icon(
               onPressed: () => _showAddGroupDialog(context),
               icon: Icon(Icons.add_rounded, size: 16),
-              label: Text('New Group'),
+              label: Text(appState.strings.newGroup),
               style: TextButton.styleFrom(
                 foregroundColor: VelocePalette.of(context).primaryText,
               ),
