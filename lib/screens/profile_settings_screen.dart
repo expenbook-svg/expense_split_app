@@ -1,6 +1,5 @@
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import '../services/api_client.dart';
 import '../services/upi_capture_service.dart';
 import '../state/app_state.dart';
 import '../theme/veloce_theme.dart';
@@ -108,59 +107,6 @@ class ProfileSettingsScreen extends StatelessWidget {
     );
     if (chosen != null) {
       appState.updateCurrencySymbol(chosen);
-    }
-  }
-
-  Future<void> _configureBackendUrl(BuildContext context) async {
-    final controller = TextEditingController(
-      text: appState.backendUrl.isEmpty
-          ? ApiClient.defaultBaseUrl
-          : appState.backendUrl,
-    );
-    final url = await showDialog<String>(
-      context: context,
-      builder: (context) => ManagedDialog(
-        controllers: [controller],
-        builder: (context) => AlertDialog(
-          backgroundColor: VelocePalette.of(context).surface,
-          title: const Text('Render Backend URL'),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              hintText: 'https://your-app.onrender.com',
-            ),
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(controller.text),
-              style: FilledButton.styleFrom(
-                backgroundColor: VeloceColors.electricMint,
-                foregroundColor: VeloceColors.onPrimaryContainer,
-              ),
-              child: const Text('Connect'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (url != null && url.trim().isNotEmpty && context.mounted) {
-      final ok = await appState.connectBackend(url);
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            ok
-                ? 'Connected & synced with Render backend'
-                : 'Could not reach backend at $url',
-          ),
-        ),
-      );
     }
   }
 
@@ -487,90 +433,6 @@ class ProfileSettingsScreen extends StatelessWidget {
                                     },
                                   );
                                 },
-                              );
-                            },
-                          ),
-                          Divider(
-                            height: 1,
-                            color: palette.outlineVariant
-                                .withValues(alpha: 0.3),
-                          ),
-                          ListTile(
-                            leading: Icon(
-                              Icons.cloud_done_outlined,
-                              color: appState.backendConnected
-                                  ? palette.primaryText
-                                  : palette.onSurfaceVariant,
-                            ),
-                            title: const Text('Render Backend Sync'),
-                            subtitle: Text(
-                              appState.backendUrl.isEmpty
-                                  ? 'Tap to set Render / Node.js URL'
-                                  : appState.backendUrl,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            trailing: Text(
-                              appState.backendConnected ? 'Synced' : 'Connect',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: appState.backendConnected
-                                    ? palette.primaryText
-                                    : VeloceColors.amberGold,
-                              ),
-                            ),
-                            onTap: () => _configureBackendUrl(context),
-                          ),
-                          Divider(
-                            height: 1,
-                            color: palette.outlineVariant
-                                .withValues(alpha: 0.3),
-                          ),
-                          ListTile(
-                            leading: Icon(
-                              Icons.notifications_active_rounded,
-                              color: appState.pushNotifications.isFirebaseReady
-                                  ? palette.primaryText
-                                  : palette.onSurfaceVariant,
-                            ),
-                            title: const Text('Firebase Push (FCM)'),
-                            subtitle: Text(
-                              appState.pushNotifications.fcmToken ??
-                                  'Tap to view device push status',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            trailing: Text(
-                              appState.pushNotifications.fcmToken != null
-                                  ? 'Active'
-                                  : 'Check',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: appState.pushNotifications.fcmToken != null
-                                    ? palette.primaryText
-                                    : VeloceColors.amberGold,
-                              ),
-                            ),
-                            onTap: () {
-                              final token = appState.pushNotifications.fcmToken;
-                              showDialog<void>(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  backgroundColor: palette.surface,
-                                  title: const Text('Firebase Push Token'),
-                                  content: SelectableText(
-                                    token ??
-                                        'FCM token unavailable (run on Android/iOS with Google Play Services).',
-                                  ),
-                                  actions: [
-                                    FilledButton(
-                                      onPressed: () => Navigator.of(context).pop(),
-                                      child: const Text('Done'),
-                                    ),
-                                  ],
-                                ),
                               );
                             },
                           ),
