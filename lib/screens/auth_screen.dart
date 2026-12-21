@@ -25,6 +25,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   late bool _isSignUp = widget.initialSignUp;
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -34,13 +35,69 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _signInWithGoogle() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      final result = await widget.appState.firebaseAuth.signInWithGoogle();
+      if (!mounted) return;
+      if (result == null) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Google Sign-In not available or cancelled'),
+          ),
+        );
+        return;
+      }
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+      widget.appState.signUp(name: result.name, email: result.email);
+      widget.appState.skipOnboarding();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Google Sign-In failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final isSignUp = _isSignUp;
     final name = _nameController.text;
     final email = _emailController.text;
+    final password = _passwordController.text;
 
+    if (widget.appState.firebaseAuth.isFirebaseReady) {
+      setState(() => _isLoading = true);
+      try {
+        if (isSignUp) {
+          await widget.appState.firebaseAuth.signUpWithEmail(
+            name: name,
+            email: email,
+            password: password,
+          );
+        } else {
+          await widget.appState.firebaseAuth.signInWithEmail(
+            email: email,
+            password: password,
+          );
+        }
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Auth error: $e')),
+        );
+        return;
+      }
+    }
+
+    if (!mounted) return;
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
@@ -180,7 +237,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 24),
 
                     FilledButton(
-                      onPressed: _submit,
+                      onPressed: _isLoading ? null : _submit,
                       style: FilledButton.styleFrom(
                         backgroundColor: VeloceColors.electricMint,
                         foregroundColor: VeloceColors.onPrimaryContainer,
@@ -193,6 +250,22 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       child: Text(
                         _isSignUp ? 'Create Account' : 'Sign In',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _isLoading ? null : _signInWithGoogle,
+                      icon: const Icon(Icons.g_mobiledata_rounded, size: 24),
+                      label: const Text('Continue with Google (Gmail SSO)'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: VelocePalette.of(context).onSurface,
+                        side: BorderSide(
+                          color: VelocePalette.of(context)
+                              .outlineVariant
+                              .withValues(alpha: 0.7),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: const StadiumBorder(),
                       ),
                     ),
                     const SizedBox(height: 14),

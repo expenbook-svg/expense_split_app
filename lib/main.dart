@@ -1,11 +1,21 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'screens/home_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/smart_setup_screen.dart';
+import 'services/push_notification_service.dart';
 import 'state/app_state.dart';
 import 'theme/veloce_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp();
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  } catch (_) {
+    // Allows running on platforms/tests without Firebase native config.
+  }
   runApp(ExpenseSplitApp());
 }
 

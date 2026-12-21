@@ -461,6 +461,58 @@ class ProfileSettingsScreen extends StatelessWidget {
                             ),
                             onTap: () => _configureBackendUrl(context),
                           ),
+                          Divider(
+                            height: 1,
+                            color: palette.outlineVariant
+                                .withValues(alpha: 0.3),
+                          ),
+                          ListTile(
+                            leading: Icon(
+                              Icons.notifications_active_rounded,
+                              color: appState.pushNotifications.isFirebaseReady
+                                  ? palette.primaryText
+                                  : palette.onSurfaceVariant,
+                            ),
+                            title: const Text('Firebase Push (FCM)'),
+                            subtitle: Text(
+                              appState.pushNotifications.fcmToken ??
+                                  'Tap to view device push status',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            trailing: Text(
+                              appState.pushNotifications.fcmToken != null
+                                  ? 'Active'
+                                  : 'Check',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: appState.pushNotifications.fcmToken != null
+                                    ? palette.primaryText
+                                    : VeloceColors.amberGold,
+                              ),
+                            ),
+                            onTap: () {
+                              final token = appState.pushNotifications.fcmToken;
+                              showDialog<void>(
+                                context: context,
+                                builder: (context) => AlertDialog(
+                                  backgroundColor: palette.surface,
+                                  title: const Text('Firebase Push Token'),
+                                  content: SelectableText(
+                                    token ??
+                                        'FCM token unavailable (run on Android/iOS with Google Play Services).',
+                                  ),
+                                  actions: [
+                                    FilledButton(
+                                      onPressed: () => Navigator.of(context).pop(),
+                                      child: const Text('Done'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
                         ],
                       ),
                     ),

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import '../models/expense.dart';
 import '../models/split_models.dart';
 import '../services/api_client.dart';
+import '../services/firebase_auth_service.dart';
+import '../services/push_notification_service.dart';
 
 /// Central in-memory state for expenses, monthly budget cap, and split balances.
 class AppState extends ChangeNotifier {
@@ -84,6 +86,8 @@ class AppState extends ChangeNotifier {
   }
 
   final ApiClient apiClient = ApiClient();
+  final FirebaseAuthService firebaseAuth = FirebaseAuthService();
+  final PushNotificationService pushNotifications = PushNotificationService();
   bool _backendConnected = false;
 
   double _monthlyCap = 2400.00;
@@ -290,6 +294,7 @@ class AppState extends ChangeNotifier {
   void signOut() {
     _isAuthenticated = false;
     _needsSmartSetup = false;
+    firebaseAuth.signOut();
     notifyListeners();
   }
 

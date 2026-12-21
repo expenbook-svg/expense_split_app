@@ -1,0 +1,16 @@
+{
+  "auth": {
+    "providers": {
+      "anonymous": false,
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Expense & Split",
+        "supportEmail": "expenbook@gmail.com",
+        "authorizedRedirectUris": [
+          "https://expenbook-split-app-8e731.firebaseapp.com/__/auth/handler",
+          "http://localhost"
+        ]
+      }
+    }
+  }
+}

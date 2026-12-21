@@ -8,6 +8,7 @@ import 'analytics_screen.dart';
 import 'cards_screen.dart';
 import 'dashboard_screen.dart';
 import 'goals_screen.dart';
+import 'notifications_screen.dart';
 import 'profile_settings_screen.dart';
 import 'split_screen.dart';
 
@@ -52,6 +53,22 @@ class _HomeShellState extends State<HomeShell> {
           widget.appState.backendUrl.isNotEmpty) {
         widget.appState.connectBackend(widget.appState.backendUrl);
       }
+      widget.appState.pushNotifications.initialize(
+        onForegroundMessage: (title, body) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('$title: $body')),
+          );
+        },
+        onNotificationTap: () {
+          if (!mounted) return;
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const NotificationsScreen(),
+            ),
+          );
+        },
+      );
     });
   }
 
@@ -118,6 +135,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _upiCapture.dispose();
+    widget.appState.pushNotifications.dispose();
     super.dispose();
   }
 
