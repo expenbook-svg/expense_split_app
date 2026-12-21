@@ -233,6 +233,28 @@ class ApiClient {
     return const [];
   }
 
+  /// Checks whether [username] is available in real time.
+  Future<bool?> checkUsernameAvailable(
+    String username, {
+    String email = '',
+  }) async {
+    if (!isConfigured || username.trim().length < 3) return null;
+    try {
+      final uri = Uri.parse('$_baseUrl/api/users/check').replace(
+        queryParameters: {
+          'username': username.trim(),
+          if (email.trim().isNotEmpty) 'email': email.trim(),
+        },
+      );
+      final res = await _client.get(uri).timeout(const Duration(seconds: 4));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        return decoded['available'] as bool?;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<void> _postOrPatch(
     String method,
     String path,

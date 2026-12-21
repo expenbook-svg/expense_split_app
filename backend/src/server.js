@@ -336,6 +336,15 @@ app.get('/api/users/search', async (req, res) => {
   return res.json({ users });
 });
 
+app.get('/api/users/check', async (req, res) => {
+  const username = String(req.query.username || '').trim();
+  const email = String(req.query.email || '').trim();
+  if (!username) return res.json({ available: false });
+  if (!pgStore) return res.json({ available: username.length >= 3 });
+  const available = await pgStore.isUsernameAvailable(username, email);
+  return res.json({ available });
+});
+
 app.get('/invite', (req, res) => {
   const by = String(req.query.by || 'a friend').replace(/[<>]/g, '');
   const friend = String(req.query.friend || '').replace(/[<>]/g, '');

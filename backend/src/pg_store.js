@@ -264,4 +264,19 @@ export class PgStore {
     );
     return res.rows;
   }
+
+  async isUsernameAvailable(username, email) {
+    const handle = String(username || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^@+/, '')
+      .replace(/[^a-z0-9_]/g, '');
+    if (handle.length < 3) return false;
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const res = await this.pool.query(
+      `SELECT 1 FROM app_users WHERE username = $1 AND email <> $2 LIMIT 1`,
+      [handle, cleanEmail],
+    );
+    return res.rowCount === 0;
+  }
 }

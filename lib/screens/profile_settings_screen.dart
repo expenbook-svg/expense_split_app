@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../services/upi_capture_service.dart';
@@ -34,28 +35,121 @@ class ProfileSettingsScreen extends StatelessWidget {
 
   Future<void> _editUsername(BuildContext context) async {
     final controller = TextEditingController(text: appState.username);
+    Timer? debounce;
+    bool checking = false;
+    bool? available = appState.username.length >= 3 ? true : null;
+
+    String sanitize(String raw) => raw
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'^@+'), '')
+        .replaceAll(RegExp(r'[^a-z0-9_]'), '');
+
     final desired = await showVeloceDialog<String>(
       context: context,
       builder: (context) => ManagedDialog(
         controllers: [controller],
-        builder: (context) => VeloceDialog(
-          icon: Icons.alternate_email_rounded,
-          title: 'Your @username',
-          subtitle: 'Friends can search this handle to split bills with you',
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(
-              prefixText: '@',
-              hintText: 'karthik_99',
-            ),
-            autofocus: true,
-          ),
-          cancelLabel: 'Cancel',
-          confirmLabel: 'Save Handle',
-          onConfirm: () => Navigator.of(context).pop(controller.text),
+        builder: (context) => StatefulBuilder(
+          builder: (context, setModalState) {
+            final palette = VelocePalette.of(context);
+            final clean = sanitize(controller.text);
+            final canSave = clean.length >= 3 && !checking && available != false;
+
+            return VeloceDialog(
+              icon: Icons.alternate_email_rounded,
+              title: 'Your @username',
+              subtitle: 'Friends can search this handle to split bills with you',
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: controller,
+                    decoration: InputDecoration(
+                      prefixText: '@',
+                      hintText: 'karthik_99',
+                      suffixIcon: checking
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: SizedBox(
+                                width: 14,
+                                height: 14,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : (clean.length >= 3 && available != null
+                              ? Icon(
+                                  available!
+                                      ? Icons.check_circle_rounded
+                                      : Icons.cancel_rounded,
+                                  size: 18,
+                                  color: available!
+                                      ? palette.primaryText
+                                      : VeloceColors.coral,
+                                )
+                              : null),
+                    ),
+                    autofocus: true,
+                    onChanged: (val) {
+                      debounce?.cancel();
+                      final nextClean = sanitize(val);
+                      if (nextClean.length < 3) {
+                        setModalState(() {
+                          checking = false;
+                          available = null;
+                        });
+                        return;
+                      }
+                      setModalState(() {
+                        checking = true;
+                        available = null;
+                      });
+                      debounce = Timer(const Duration(milliseconds: 280), () async {
+                        final ok = await appState.apiClient
+                            .checkUsernameAvailable(
+                          nextClean,
+                          email: appState.userEmail,
+                        );
+                        if (!context.mounted) return;
+                        setModalState(() {
+                          checking = false;
+                          available = ok ?? true;
+                        });
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    clean.length < 3
+                        ? 'Enter at least 3 letters, numbers, or _'
+                        : checking
+                            ? 'Checking @$clean...'
+                            : (available == false
+                                ? '@$clean is already taken'
+                                : '@$clean is available'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: clean.length < 3
+                          ? palette.onSurfaceVariant
+                          : (available == false
+                              ? VeloceColors.coral
+                              : palette.primaryText),
+                    ),
+                  ),
+                ],
+              ),
+              cancelLabel: 'Cancel',
+              confirmLabel: 'Save Handle',
+              onConfirm:
+                  canSave ? () => Navigator.of(context).pop(clean) : null,
+            );
+          },
         ),
       ),
     );
+    debounce?.cancel();
     if (desired == null || desired.trim().isEmpty || !context.mounted) return;
     final ok = await appState.updateUsername(desired);
     if (!context.mounted) return;
