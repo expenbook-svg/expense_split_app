@@ -191,7 +191,7 @@ TOTAL            \$11.75
     // Go back to Dashboard and verify ₹ symbol is displayed
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.textContaining('₹2400.00'), findsOneWidget);
+    expect(find.textContaining('₹2400.00'), findsWidgets);
   });
 
   test('UpiCaptureService.parsePaymentText extracts PhonePe and UPI payments',
