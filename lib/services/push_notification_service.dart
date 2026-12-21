@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 /// Top-level background handler required by Firebase Cloud Messaging.
@@ -16,6 +17,9 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 /// Manages FCM push notification permissions, token registration, and message streams.
 class PushNotificationService {
+  static const _channel =
+      MethodChannel('com.example.expense_split_app/native_bridge');
+
   String? _fcmToken;
   StreamSubscription<String>? _tokenSub;
   StreamSubscription<RemoteMessage>? _foregroundSub;
@@ -45,6 +49,7 @@ class PushNotificationService {
       await _tokenSub?.cancel();
       _tokenSub = messaging.onRegistered.listen((token) {
         _fcmToken = token;
+        debugPrint('FCM Token: $token');
       });
       await messaging.register();
       if (!kIsWeb) {
@@ -56,6 +61,7 @@ class PushNotificationService {
     _foregroundSub = FirebaseMessaging.onMessage.listen((message) {
       final title = message.notification?.title ?? 'Expense & Split';
       final body = message.notification?.body ?? 'New notification';
+      showSystemNotification(title: title, body: body);
       onForegroundMessage(title, body);
     });
 
@@ -68,6 +74,21 @@ class PushNotificationService {
     if (initial != null) {
       onNotificationTap();
     }
+  }
+
+  /// Displays a real Android notification on the `veloce_alerts` channel.
+  static Future<void> showSystemNotification({
+    String title = 'Expense & Split',
+    String body = 'Push notifications are active on this device!',
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await Permission.notification.request();
+      await _channel.invokeMethod<void>('showTestNotification', {
+        'title': title,
+        'body': body,
+      });
+    } catch (_) {}
   }
 
   Future<void> dispose() async {

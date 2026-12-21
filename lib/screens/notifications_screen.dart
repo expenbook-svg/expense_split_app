@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../services/push_notification_service.dart';
 import '../theme/veloce_theme.dart';
 import '../widgets/glass_card.dart';
 
@@ -76,12 +77,34 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 Expanded(
                   child: visible.isEmpty
                       ? Center(
-                          child: Text(
-                            "You're all caught up — no alerts yet.",
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: VelocePalette.of(context).onSurfaceVariant,
-                            ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                "You're all caught up — no alerts yet.",
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: VelocePalette.of(context)
+                                      .onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              FilledButton.icon(
+                                onPressed: () =>
+                                    PushNotificationService.showSystemNotification(),
+                                icon: const Icon(
+                                  Icons.notifications_active_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('Send Test Notification'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: VeloceColors.electricMint,
+                                  foregroundColor:
+                                      VeloceColors.onPrimaryContainer,
+                                  shape: const StadiumBorder(),
+                                ),
+                              ),
+                            ],
                           ),
                         )
                       : ListView.separated(

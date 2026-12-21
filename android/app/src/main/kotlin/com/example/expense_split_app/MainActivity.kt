@@ -1,5 +1,7 @@
 package com.example.expense_split_app
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -13,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.TextUtils
+import androidx.core.app.NotificationCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -35,6 +38,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        createAlertChannel()
         pendingInitialShare = extractShareIntent(intent)
     }
 
@@ -108,6 +112,12 @@ class MainActivity : FlutterActivity() {
                     "getCurrentLocation" -> {
                         fetchCurrentLocationLabel(result)
                     }
+                    "showTestNotification" -> {
+                        val title = call.argument<String>("title") ?: "Expense & Split"
+                        val body = call.argument<String>("body") ?: "Push notifications are working!"
+                        showLocalNotification(title, body)
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -128,6 +138,32 @@ class MainActivity : FlutterActivity() {
                     UpiNotificationListenerService.onPaymentNotification = null
                 }
             })
+    }
+
+    private fun createAlertChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channel = NotificationChannel(
+                "veloce_alerts",
+                "Expense & Budget Alerts",
+                NotificationManager.IMPORTANCE_HIGH,
+            )
+            channel.description = "Spending alerts, split reminders, and bill notifications"
+            nm.createNotificationChannel(channel)
+        }
+    }
+
+    private fun showLocalNotification(title: String, body: String) {
+        createAlertChannel()
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val notification = NotificationCompat.Builder(this, "veloce_alerts")
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        nm.notify((System.currentTimeMillis() % 100000).toInt(), notification)
     }
 
     @Suppress("MissingPermission")
