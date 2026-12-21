@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/veloce_theme.dart';
 
-/// Hosts a dialog and disposes its [controllers] only after the dialog route
+/// Hosts a modal and disposes its [controllers] only after the modal route
 /// finishes popping and the widget is unmounted.
 class ManagedDialog extends StatefulWidget {
   const ManagedDialog({
@@ -30,37 +30,23 @@ class _ManagedDialogState extends State<ManagedDialog> {
   Widget build(BuildContext context) => widget.builder(context);
 }
 
-/// Shows a smoothly animated Veloce-styled dialog.
+/// Shows a Veloce-styled bottom modal sheet.
 Future<T?> showVeloceDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
 }) {
-  return showGeneralDialog<T>(
+  return showModalBottomSheet<T>(
     context: context,
-    barrierDismissible: barrierDismissible,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: Colors.black.withValues(alpha: 0.60),
-    transitionDuration: const Duration(milliseconds: 220),
-    pageBuilder: (ctx, _, _) => builder(ctx),
-    transitionBuilder: (ctx, anim, _, child) {
-      final curved = CurvedAnimation(
-        parent: anim,
-        curve: Curves.easeOutBack,
-        reverseCurve: Curves.easeIn,
-      );
-      return FadeTransition(
-        opacity: anim,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
-          child: child,
-        ),
-      );
-    },
+    isScrollControlled: true,
+    isDismissible: barrierDismissible,
+    enableDrag: barrierDismissible,
+    backgroundColor: Colors.transparent,
+    builder: builder,
   );
 }
 
-/// Premium Veloce Finance dialog card with icon badge, header, and pill actions.
+/// Premium Veloce Finance bottom modal card with drag handle, icon badge, and pill actions.
 class VeloceDialog extends StatelessWidget {
   const VeloceDialog({
     super.key,
@@ -89,35 +75,47 @@ class VeloceDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = VelocePalette.of(context);
     final accent = accentColor ?? palette.primaryText;
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: palette.surface,
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(
-              color: palette.outlineVariant.withValues(alpha: 0.45),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: palette.isDark ? 0.55 : 0.16,
-                ),
-                blurRadius: 28,
-                offset: const Offset(0, 12),
-              ),
-            ],
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border(
+          top: BorderSide(
+            color: palette.outlineVariant.withValues(alpha: 0.45),
           ),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: palette.isDark ? 0.55 : 0.16,
+            ),
+            blurRadius: 28,
+            offset: const Offset(0, -6),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomInset),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: palette.outlineVariant,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Row(
                   children: [
                     Container(
@@ -177,7 +175,7 @@ class VeloceDialog extends StatelessWidget {
                                 color: palette.outlineVariant
                                     .withValues(alpha: 0.6),
                               ),
-                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: const StadiumBorder(),
                             ),
                             child: Text(cancelLabel!),
@@ -192,7 +190,7 @@ class VeloceDialog extends StatelessWidget {
                             style: FilledButton.styleFrom(
                               backgroundColor: VeloceColors.electricMint,
                               foregroundColor: VeloceColors.onPrimaryContainer,
-                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: const StadiumBorder(),
                               textStyle: const TextStyle(
                                 fontWeight: FontWeight.w700,
