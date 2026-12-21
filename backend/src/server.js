@@ -212,7 +212,7 @@ app.post('/api/splits/friends/:id/settle', async (req, res) => {
 });
 
 app.post('/api/splits/groups', async (req, res) => {
-  const { id, name, memberCount = 3, memberIds = [], adminName = 'You' } = req.body ?? {};
+  const { id, name, memberCount = 3, memberIds = [], adminName = 'You', avatarUrl = '' } = req.body ?? {};
   const trimmed = String(name || '').trim();
   if (!trimmed) return res.status(400).json({ error: 'Group name is required' });
   const count = Math.max(2, Math.min(20, Number(memberCount) || 3));
@@ -224,11 +224,12 @@ app.post('/api/splits/groups', async (req, res) => {
       memberCount: count,
       memberIds: Array.isArray(memberIds) ? memberIds : [],
       adminName: String(adminName || 'You'),
+      avatarUrl: String(avatarUrl || ''),
     });
     return res.status(201).json({ group });
   }
   const db = readDb();
-  const group = { id: id || `g-${Date.now()}`, name: trimmed, memberCount: count, settledCount: 0, netBalance: 0, memberIds, adminName };
+  const group = { id: id || `g-${Date.now()}`, name: trimmed, memberCount: count, settledCount: 0, netBalance: 0, memberIds, adminName, avatarUrl };
   db.groups.push(group);
   writeDb(db);
   return res.status(201).json({ group });

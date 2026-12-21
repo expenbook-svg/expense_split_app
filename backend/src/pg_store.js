@@ -77,6 +77,7 @@ export class PgStore {
       ALTER TABLE expenses ADD COLUMN IF NOT EXISTS group_name TEXT NOT NULL DEFAULT '';
       ALTER TABLE split_groups ADD COLUMN IF NOT EXISTS member_ids JSONB NOT NULL DEFAULT '[]'::jsonb;
       ALTER TABLE split_groups ADD COLUMN IF NOT EXISTS admin_name TEXT NOT NULL DEFAULT 'You';
+      ALTER TABLE split_groups ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '';
       ALTER TABLE app_users ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '';
     `);
 
@@ -94,7 +95,7 @@ export class PgStore {
       this.pool.query('SELECT name, email, monthly_cap, currency_symbol, avatar_url FROM profiles WHERE id = $1', ['default']),
       this.pool.query('SELECT id, title, amount, category, date, note, split_friend_ids, paid_by_me, receipt_url, group_id, group_name FROM expenses ORDER BY date DESC'),
       this.pool.query('SELECT id, name, initials, net_balance, avatar_url FROM friends ORDER BY name ASC'),
-      this.pool.query('SELECT id, name, member_count, settled_count, net_balance, member_ids, admin_name FROM split_groups ORDER BY name ASC'),
+      this.pool.query('SELECT id, name, member_count, settled_count, net_balance, member_ids, admin_name, avatar_url FROM split_groups ORDER BY name ASC'),
       this.pool.query('SELECT id, title, saved_amount, target_amount FROM goals ORDER BY created_at DESC'),
     ]);
 
@@ -142,6 +143,7 @@ export class PgStore {
         netBalance: Number(r.net_balance),
         memberIds: Array.isArray(r.member_ids) ? r.member_ids : [],
         adminName: r.admin_name || 'You',
+        avatarUrl: r.avatar_url || '',
       })),
       goals: goalRes.rows.map((r) => ({
         id: r.id,
@@ -221,15 +223,19 @@ export class PgStore {
     };
   }
 
-  async addGroup({ id: givenId, name, memberCount, memberIds = [], adminName = 'You' }) {
+  async addGroup({ id: givenId, name, memberCount, memberIds = [], adminName = 'You', avatarUrl = '' }) {
     const id = givenId || `g-${Date.now()}`;
     await this.pool.query(
-      `INSERT INTO split_groups (id, name, member_count, settled_count, net_balance, member_ids, admin_name)
-       VALUES ($1, $2, $3, 0, 0, $4::jsonb, $5)
-       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, member_count = EXCLUDED.member_count, member_ids = EXCLUDED.member_ids`,
-      [id, name, memberCount, JSON.stringify(memberIds), adminName],
+      `INSERT INTO split_groups (id, name, member_count, settled_count, net_balance, member_ids, admin_name, avatar_url)
+       VALUES ($1, $2, $3, 0, 0, $4::jsonb, $5, $6)
+       ON CONFLICT (id) DO UPDATE SET
+         name = EXCLUDED.name,
+         member_count = EXCLUDED.member_count,
+         member_ids = EXCLUDED.member_ids,
+         avatar_url = CASE WHEN EXCLUDED.avatar_url <> '' THEN EXCLUDED.avatar_url ELSE split_groups.avatar_url END`,
+      [id, name, memberCount, JSON.stringify(memberIds), adminName, avatarUrl],
     );
-    return { id, name, memberCount, settledCount: 0, netBalance: 0, memberIds, adminName };
+    return { id, name, memberCount, settledCount: 0, netBalance: 0, memberIds, adminName, avatarUrl };
   }
 
   async deleteGroup(id) {
@@ -347,14 +353,15 @@ export class PgStore {
     const lowerNames = names.map((n) => String(n).trim().toLowerCase()).filter(Boolean);
     if (lowerNames.length === 0) return {};
     const res = await this.pool.query(
-      `SELECT LOWER(name) AS key, avatar_url AS "avatarUrl"
+      `SELECT LOWER(name) AS key, LOWER(username) AS uname, avatar_url AS "avatarUrl"
        FROM app_users
-       WHERE avatar_url <> '' AND LOWER(name) = ANY($1::text[])`,
+       WHERE avatar_url <> '' AND (LOWER(name) = ANY($1::text[]) OR LOWER(username) = ANY($1::text[]))`,
       [lowerNames],
     );
     const map = {};
     for (const r of res.rows) {
       map[r.key] = r.avatarUrl;
+      map[r.uname] = r.avatarUrl;
     }
     return map;
   }

@@ -46,6 +46,7 @@ class SplitGroup {
     required this.netBalance,
     this.memberIds = const [],
     this.adminName = 'You',
+    this.avatarUrl = '',
   });
 
   final String id;
@@ -56,6 +57,7 @@ class SplitGroup {
   final double netBalance;
   final List<String> memberIds;
   final String adminName;
+  final String avatarUrl;
 
   SplitGroup copyWith({
     String? id,
@@ -66,6 +68,7 @@ class SplitGroup {
     double? netBalance,
     List<String>? memberIds,
     String? adminName,
+    String? avatarUrl,
   }) {
     return SplitGroup(
       id: id ?? this.id,
@@ -76,6 +79,7 @@ class SplitGroup {
       netBalance: netBalance ?? this.netBalance,
       memberIds: memberIds ?? this.memberIds,
       adminName: adminName ?? this.adminName,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
     );
   }
 }

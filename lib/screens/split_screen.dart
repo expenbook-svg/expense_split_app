@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../models/split_models.dart';
 import '../state/app_state.dart';
@@ -8,10 +9,49 @@ import '../widgets/glass_card.dart';
 import '../widgets/managed_dialog.dart';
 import 'add_expense_sheet.dart';
 
-class SplitScreen extends StatelessWidget {
+Widget _buildNetworkOrFileImage(
+  String url,
+  double size,
+  Widget fallback,
+) {
+  if (url.isEmpty) return fallback;
+  if (url.startsWith('http')) {
+    return Image.network(
+      url,
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => fallback,
+    );
+  }
+  if (!kIsWeb && File(url).existsSync()) {
+    return Image.file(
+      File(url),
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+    );
+  }
+  return fallback;
+}
+
+class SplitScreen extends StatefulWidget {
   const SplitScreen({super.key, required this.appState});
 
   final AppState appState;
+
+  @override
+  State<SplitScreen> createState() => _SplitScreenState();
+}
+
+class _SplitScreenState extends State<SplitScreen> {
+  AppState get appState => widget.appState;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.appState.refreshFriendAvatars();
+  }
 
   Future<void> _showAddFriendDialog(BuildContext context) async {
     final controller = TextEditingController();
@@ -538,6 +578,8 @@ class SplitScreen extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 10),
             child: _GroupTile(
               group: group,
+              netBalance: appState.groupNetBalance(group),
+              settledCount: appState.groupSettledCount(group),
               currencySymbol: sym,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -582,29 +624,9 @@ class _FriendCard extends StatelessWidget {
         color: palette.primaryText,
       ),
     );
-    if (friend.avatarUrl.isEmpty) return fallback;
-    if (friend.avatarUrl.startsWith('http')) {
-      return ClipOval(
-        child: Image.network(
-          friend.avatarUrl,
-          width: 36,
-          height: 36,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => fallback,
-        ),
-      );
-    }
-    if (!kIsWeb && File(friend.avatarUrl).existsSync()) {
-      return ClipOval(
-        child: Image.file(
-          File(friend.avatarUrl),
-          width: 36,
-          height: 36,
-          fit: BoxFit.cover,
-        ),
-      );
-    }
-    return fallback;
+    return ClipOval(
+      child: _buildNetworkOrFileImage(friend.avatarUrl, 36, fallback),
+    );
   }
 
   @override
@@ -711,17 +733,21 @@ class _FriendCard extends StatelessWidget {
 class _GroupTile extends StatelessWidget {
   const _GroupTile({
     required this.group,
+    required this.netBalance,
+    required this.settledCount,
     required this.currencySymbol,
     required this.onTap,
   });
 
   final SplitGroup group;
+  final double netBalance;
+  final int settledCount;
   final String currencySymbol;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final isPositive = group.netBalance >= 0;
+    final isPositive = netBalance >= 0;
     return GlassCard(
       onTap: onTap,
       padding: const EdgeInsets.all(14),
@@ -736,7 +762,12 @@ class _GroupTile extends StatelessWidget {
               color: VelocePalette.of(context).surfaceHigh,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(group.icon, color: VelocePalette.of(context).primaryText),
+            clipBehavior: Clip.antiAlias,
+            child: _buildNetworkOrFileImage(
+              group.avatarUrl,
+              44,
+              Icon(group.icon, color: VelocePalette.of(context).primaryText),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -753,7 +784,7 @@ class _GroupTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${group.memberCount} members · ${group.settledCount} of ${group.memberCount} settled',
+                  '${group.memberCount} members · $settledCount of ${group.memberCount} settled',
                   style: TextStyle(
                     fontSize: 12,
                     color: VelocePalette.of(context).onSurfaceVariant,
@@ -763,17 +794,17 @@ class _GroupTile extends StatelessWidget {
             ),
           ),
           Text(
-            group.netBalance == 0
+            netBalance == 0
                 ? '${currencySymbol}0.00'
                 : formatCurrency(
-                    group.netBalance,
+                    netBalance,
                     showPlus: true,
                     symbol: currencySymbol,
                   ),
             style: VeloceTheme.tabularNumber.copyWith(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: group.netBalance == 0
+              color: netBalance == 0
                   ? VelocePalette.of(context).onSurfaceVariant
                   : (isPositive
                       ? VelocePalette.of(context).primaryText
@@ -845,15 +876,78 @@ class _GroupDetailScreenState extends State<_GroupDetailScreen> {
 
         return Scaffold(
           appBar: AppBar(
-            title: Column(
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(currentGroup.name),
-                Text(
-                  '${currentGroup.memberCount} members · Admin: ${currentGroup.adminName}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: palette.primaryText,
-                    fontWeight: FontWeight.w600,
+                GestureDetector(
+                  onTap: () async {
+                    final picker = ImagePicker();
+                    final picked = await picker.pickImage(
+                      source: ImageSource.gallery,
+                      maxWidth: 600,
+                      imageQuality: 85,
+                    );
+                    if (picked != null) {
+                      await appState.setGroupAvatar(
+                          currentGroup.id, picked.path);
+                    }
+                  },
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: palette.surfaceHigh,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: _buildNetworkOrFileImage(
+                          currentGroup.avatarUrl,
+                          34,
+                          Icon(currentGroup.icon,
+                              size: 18, color: palette.primaryText),
+                        ),
+                      ),
+                      Positioned(
+                        right: -3,
+                        bottom: -3,
+                        child: Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: palette.primaryText,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.camera_alt_rounded,
+                            size: 10,
+                            color: palette.surface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        currentGroup.name,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        '${currentGroup.memberCount} members · Admin: ${currentGroup.adminName}',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: palette.primaryText,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -871,7 +965,7 @@ class _GroupDetailScreenState extends State<_GroupDetailScreen> {
                       .where((m) => m.netBalance.abs() >= 0.01)
                       .toList();
                   if (unsettled.isNotEmpty ||
-                      currentGroup.netBalance.abs() >= 0.01) {
+                      appState.groupNetBalance(currentGroup).abs() >= 0.01) {
                     await showVeloceDialog<void>(
                       context: context,
                       builder: (ctx) => VeloceDialog(

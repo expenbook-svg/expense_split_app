@@ -218,6 +218,12 @@ class AppState extends ChangeNotifier {
     final ok = await apiClient.checkHealth();
     _backendConnected = ok;
     if (ok) {
+      if (_avatarUrl.startsWith('http://') ||
+          _avatarUrl.startsWith('https://')) {
+        if (_userEmail.isNotEmpty) {
+          await apiClient.syncUserAvatar(_userEmail, _avatarUrl);
+        }
+      }
       await _flushPendingSync();
       await syncFromBackend();
     }
@@ -386,6 +392,9 @@ class AppState extends ChangeNotifier {
           adminName: (g['adminName']?.toString().isNotEmpty ?? false)
               ? g['adminName'].toString()
               : (local?.adminName ?? _userName),
+          avatarUrl: (g['avatarUrl']?.toString().isNotEmpty ?? false)
+              ? g['avatarUrl'].toString()
+              : (local?.avatarUrl ?? ''),
         );
       }).toList();
     }
@@ -724,6 +733,7 @@ class AppState extends ChangeNotifier {
                     .toList() ??
                 const [],
             adminName: g['adminName']?.toString() ?? _userName,
+            avatarUrl: g['avatarUrl']?.toString() ?? '',
           );
         }).toList();
       }
@@ -848,6 +858,7 @@ class AppState extends ChangeNotifier {
                   'netBalance': g.netBalance,
                   'memberIds': g.memberIds,
                   'adminName': g.adminName,
+                  'avatarUrl': g.avatarUrl,
                 })
             .toList()),
       );
@@ -1173,6 +1184,7 @@ class AppState extends ChangeNotifier {
         id: updated.id,
         memberIds: updated.memberIds,
         adminName: updated.adminName,
+        avatarUrl: updated.avatarUrl,
       );
       return updated;
     }).toList();
@@ -1191,6 +1203,83 @@ class AppState extends ChangeNotifier {
     }).toList();
     notifyListeners();
     _saveLocalData();
+  }
+
+  Future<void> setGroupAvatar(String groupId, String localFilePath) async {
+    if (localFilePath.isEmpty) return;
+    _groups = _groups
+        .map((g) => g.id == groupId ? g.copyWith(avatarUrl: localFilePath) : g)
+        .toList();
+    notifyListeners();
+    _saveLocalData();
+    final remoteUrl = await apiClient.uploadAvatar(localFilePath);
+    if (remoteUrl.isNotEmpty) {
+      _localReceiptCache = {
+        ..._localReceiptCache,
+        remoteUrl: localFilePath,
+      };
+      SplitGroup? updatedGroup;
+      _groups = _groups.map((g) {
+        if (g.id != groupId) return g;
+        updatedGroup = g.copyWith(avatarUrl: remoteUrl);
+        return updatedGroup!;
+      }).toList();
+      notifyListeners();
+      _saveLocalData();
+      if (updatedGroup != null) {
+        await apiClient.addGroup(
+          updatedGroup!.name,
+          updatedGroup!.memberCount,
+          id: updatedGroup!.id,
+          memberIds: updatedGroup!.memberIds,
+          adminName: updatedGroup!.adminName,
+          avatarUrl: updatedGroup!.avatarUrl,
+        );
+      }
+    }
+  }
+
+  List<Expense> expensesForGroup(SplitGroup group) {
+    return _expenses.where((e) {
+      if (e.groupId == group.id) return true;
+      if (e.groupId.isEmpty &&
+          e.isSplit &&
+          group.memberIds.isNotEmpty &&
+          e.splitFriendIds.every(group.memberIds.contains)) {
+        return true;
+      }
+      return false;
+    }).toList();
+  }
+
+  double groupNetBalance(SplitGroup group) {
+    final groupExpenses = expensesForGroup(group);
+    if (groupExpenses.isEmpty) return group.netBalance;
+    final hasAnyUnsettledMember = group.memberIds.isEmpty ||
+        group.memberIds.any((id) {
+          final f = _friends.where((x) => x.id == id);
+          return f.isEmpty || f.first.netBalance.abs() >= 0.01;
+        });
+    if (!hasAnyUnsettledMember) return 0.0;
+    double total = 0.0;
+    for (final e in groupExpenses) {
+      total += e.paidByMe ? (e.amount - e.myShare) : -e.myShare;
+    }
+    return total;
+  }
+
+  int groupSettledCount(SplitGroup group) {
+    if (group.memberIds.isEmpty) return group.settledCount;
+    final groupExpenses = expensesForGroup(group);
+    if (groupExpenses.isEmpty) return group.settledCount;
+    int settled = 1;
+    for (final id in group.memberIds) {
+      final matches = _friends.where((f) => f.id == id);
+      if (matches.isNotEmpty && matches.first.netBalance.abs() < 0.01) {
+        settled++;
+      }
+    }
+    return settled.clamp(0, group.memberCount);
   }
 
   void deleteGroup(String groupId) {

@@ -179,6 +179,7 @@ class ApiClient {
     String? id,
     List<String> memberIds = const [],
     String adminName = 'You',
+    String avatarUrl = '',
   }) =>
       _postOrPatch(
         'POST',
@@ -189,6 +190,7 @@ class ApiClient {
           'memberCount': memberCount,
           'memberIds': memberIds,
           'adminName': adminName,
+          if (avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
         },
       );
 
