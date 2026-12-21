@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../models/expense.dart';
 import '../state/app_state.dart';
 import '../theme/veloce_theme.dart';
 import '../widgets/glass_card.dart';
@@ -16,12 +17,15 @@ class CategoryBudgetsScreen extends StatefulWidget {
 class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
   int _filter = 0; // 0: All, 1: Near Limit, 2: On Track
 
-  final List<_CategoryBudgetItem> _budgets = [
-    _CategoryBudgetItem('Dining', 0, 500, Icons.restaurant_rounded),
-    _CategoryBudgetItem('Food & Drink', 0, 300, Icons.local_cafe_rounded),
-    _CategoryBudgetItem('Groceries', 0, 600, Icons.shopping_cart_rounded),
-    _CategoryBudgetItem('Travel', 0, 300, Icons.directions_car_rounded),
-  ];
+  IconData _iconForCategory(String name) {
+    final lower = name.toLowerCase();
+    for (final cat in ExpenseCategory.values) {
+      if (cat.label.toLowerCase() == lower || cat.name.toLowerCase() == lower) {
+        return cat.icon;
+      }
+    }
+    return Icons.category_rounded;
+  }
 
   Future<void> _addBudgetDialog() async {
     final nameController = TextEditingController();
@@ -68,30 +72,34 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
       ),
     );
     if (result != null && result.name.isNotEmpty) {
-      setState(() {
-        _budgets.add(
-          _CategoryBudgetItem(
-            result.name,
-            0,
-            result.limit,
-            Icons.category_rounded,
-          ),
-        );
-      });
+      widget.appState.setCategoryLimit(result.name, result.limit);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final strings = widget.appState.strings;
-    final filtered = _budgets.where((b) {
-      final ratio = b.spent / b.limit;
-      if (_filter == 1) return ratio >= 0.8;
-      if (_filter == 2) return ratio < 0.8;
-      return true;
-    }).toList();
+    return ListenableBuilder(
+      listenable: widget.appState,
+      builder: (context, _) {
+        final strings = widget.appState.strings;
+        final budgets = widget.appState.categoryLimits.entries
+            .map(
+              (e) => _CategoryBudgetItem(
+                e.key,
+                widget.appState.spentForCategoryName(e.key),
+                e.value,
+                _iconForCategory(e.key),
+              ),
+            )
+            .toList();
+        final filtered = budgets.where((b) {
+          final ratio = b.limit <= 0 ? 0.0 : b.spent / b.limit;
+          if (_filter == 1) return ratio >= 0.8;
+          if (_filter == 2) return ratio < 0.8;
+          return true;
+        }).toList();
 
-    return Scaffold(
+        return Scaffold(
       appBar: AppBar(
         title: Text(strings.categoryBudgets),
         actions: [
@@ -258,6 +266,8 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
           ),
         ),
       ),
+    );
+      },
     );
   }
 }

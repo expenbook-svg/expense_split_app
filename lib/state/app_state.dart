@@ -41,6 +41,30 @@ class AppState extends ChangeNotifier {
   late List<Expense> _expenses;
   late List<FriendBalance> _friends;
   late List<SplitGroup> _groups;
+  Map<String, double> _categoryLimits = {
+    'Dining': 500,
+    'Food & Drink': 300,
+    'Groceries': 600,
+    'Travel': 300,
+  };
+
+  Map<String, double> get categoryLimits => Map.unmodifiable(_categoryLimits);
+
+  double spentForCategoryName(String name) {
+    final lower = name.trim().toLowerCase();
+    return _expenses.where((e) {
+      return e.category.label.toLowerCase() == lower ||
+          e.category.name.toLowerCase() == lower;
+    }).fold(0.0, (sum, e) => sum + e.myShare);
+  }
+
+  void setCategoryLimit(String name, double limit) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || limit <= 0) return;
+    _categoryLimits = {..._categoryLimits, trimmed: limit};
+    notifyListeners();
+    _saveLocalData();
+  }
 
   double get monthlyCap => _monthlyCap;
   String get userName => _userName;
@@ -370,6 +394,7 @@ class AppState extends ChangeNotifier {
   static const _expensesPrefKey = 'veloce_expenses_json';
   static const _friendsPrefKey = 'veloce_friends_json';
   static const _groupsPrefKey = 'veloce_groups_json';
+  static const _categoryLimitsPrefKey = 'veloce_category_limits_json';
 
   Future<void> loadPreferences() async {
     try {
@@ -454,6 +479,14 @@ class AppState extends ChangeNotifier {
           );
         }).toList();
       }
+
+      final rawLimits = prefs.getString(_categoryLimitsPrefKey);
+      if (rawLimits != null && rawLimits.isNotEmpty) {
+        final decoded = jsonDecode(rawLimits) as Map<String, dynamic>;
+        _categoryLimits = decoded.map(
+          (k, v) => MapEntry(k, (v as num?)?.toDouble() ?? 300),
+        );
+      }
       notifyListeners();
     } catch (_) {
       // Ignore storage errors in tests or unsupported environments.
@@ -524,6 +557,10 @@ class AppState extends ChangeNotifier {
                   'netBalance': g.netBalance,
                 })
             .toList()),
+      );
+      await prefs.setString(
+        _categoryLimitsPrefKey,
+        jsonEncode(_categoryLimits),
       );
     } catch (_) {}
   }
