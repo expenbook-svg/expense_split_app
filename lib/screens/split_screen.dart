@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../models/split_models.dart';
 import '../state/app_state.dart';
@@ -16,10 +15,12 @@ class SplitScreen extends StatelessWidget {
 
   Future<void> _showAddFriendDialog(BuildContext context) async {
     final controller = TextEditingController();
-    List<({String name, String username, String email})> matches = const [];
+    List<({String name, String username, String email, String avatarUrl})>
+        matches = const [];
     bool searching = false;
 
-    final result = await showVeloceDialog<({String name, bool sendInvite})>(
+    final result = await showVeloceDialog<
+        ({String name, String avatarUrl, bool sendInvite})>(
       context: context,
       builder: (context) => ManagedDialog(
         controllers: [controller],
@@ -82,16 +83,35 @@ class SplitScreen extends StatelessWidget {
                                 leading: CircleAvatar(
                                   radius: 16,
                                   backgroundColor: palette.surfaceHigh,
-                                  child: Text(
-                                    u.name.isNotEmpty
-                                        ? u.name[0].toUpperCase()
-                                        : 'U',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: palette.primaryText,
-                                    ),
-                                  ),
+                                  child: u.avatarUrl.isNotEmpty
+                                      ? ClipOval(
+                                          child: Image.network(
+                                            u.avatarUrl,
+                                            width: 32,
+                                            height: 32,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, _, _) => Text(
+                                              u.name.isNotEmpty
+                                                  ? u.name[0].toUpperCase()
+                                                  : 'U',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: palette.primaryText,
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                      : Text(
+                                          u.name.isNotEmpty
+                                              ? u.name[0].toUpperCase()
+                                              : 'U',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: palette.primaryText,
+                                          ),
+                                        ),
                                 ),
                                 title: Text(
                                   u.name,
@@ -111,9 +131,11 @@ class SplitScreen extends StatelessWidget {
                                   Icons.add_circle_outline_rounded,
                                   size: 18,
                                 ),
-                                onTap: () => Navigator.of(context).pop(
-                                  (name: u.name, sendInvite: false),
-                                ),
+                                onTap: () => Navigator.of(context).pop((
+                                  name: u.name,
+                                  avatarUrl: u.avatarUrl,
+                                  sendInvite: false,
+                                )),
                               ),
                             ),
                           ),
@@ -128,11 +150,13 @@ class SplitScreen extends StatelessWidget {
                 if (text.isEmpty) {
                   Navigator.of(context).pop();
                 } else {
-                  Navigator.of(context).pop((name: text, sendInvite: true));
+                  Navigator.of(context).pop(
+                    (name: text, avatarUrl: '', sendInvite: true),
+                  );
                 }
               },
               onConfirm: () => Navigator.of(context).pop(
-                (name: controller.text, sendInvite: false),
+                (name: controller.text, avatarUrl: '', sendInvite: false),
               ),
             );
           },
@@ -140,7 +164,7 @@ class SplitScreen extends StatelessWidget {
       ),
     );
     if (result != null && result.name.trim().isNotEmpty) {
-      appState.addFriend(result.name);
+      appState.addFriend(result.name, avatarUrl: result.avatarUrl);
       if (result.sendInvite) {
         await appState.shareInvite(result.name);
       }
@@ -463,19 +487,6 @@ class SplitScreen extends StatelessWidget {
             itemBuilder: (context, index) => _FriendCard(
               friend: friends[index],
               currencySymbol: sym,
-              onPickAvatar: () async {
-                final picked = await ImagePicker().pickImage(
-                  source: ImageSource.gallery,
-                  imageQuality: 80,
-                  maxWidth: 256,
-                );
-                if (picked != null) {
-                  await appState.setFriendAvatar(
-                    friends[index].id,
-                    picked.path,
-                  );
-                }
-              },
               onInvite: () => appState.shareInvite(friends[index].name),
               onRemind: () {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -550,7 +561,6 @@ class _FriendCard extends StatelessWidget {
   const _FriendCard({
     required this.friend,
     required this.currencySymbol,
-    required this.onPickAvatar,
     required this.onInvite,
     required this.onRemind,
     required this.onSettle,
@@ -558,7 +568,6 @@ class _FriendCard extends StatelessWidget {
 
   final FriendBalance friend;
   final String currencySymbol;
-  final VoidCallback onPickAvatar;
   final VoidCallback onInvite;
   final VoidCallback onRemind;
   final VoidCallback onSettle;
@@ -615,34 +624,10 @@ class _FriendCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                GestureDetector(
-                  onTap: onPickAvatar,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundColor: VelocePalette.of(context).surfaceHigh,
-                        child: _buildAvatar(context),
-                      ),
-                      Positioned(
-                        right: -2,
-                        bottom: -2,
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: const BoxDecoration(
-                            color: VeloceColors.electricMint,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt_rounded,
-                            size: 9,
-                            color: VeloceColors.onPrimaryContainer,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: VelocePalette.of(context).surfaceHigh,
+                  child: _buildAvatar(context),
                 ),
                 IconButton(
                   tooltip: 'Invite friend',

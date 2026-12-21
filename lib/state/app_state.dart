@@ -393,6 +393,27 @@ class AppState extends ChangeNotifier {
 
     notifyListeners();
     _saveLocalData();
+    await refreshFriendAvatars();
+  }
+
+  Future<void> refreshFriendAvatars() async {
+    if (_friends.isEmpty) return;
+    final avatars = await apiClient
+        .fetchAvatarsByNames(_friends.map((f) => f.name).toList());
+    if (avatars.isEmpty) return;
+    bool changed = false;
+    _friends = _friends.map((f) {
+      final remote = avatars[f.name.toLowerCase()] ?? '';
+      if (remote.isNotEmpty && remote != f.avatarUrl) {
+        changed = true;
+        return f.copyWith(avatarUrl: remote);
+      }
+      return f;
+    }).toList();
+    if (changed) {
+      notifyListeners();
+      _saveLocalData();
+    }
   }
 
   void updateMonthlyCap(double newCap) {
@@ -569,6 +590,7 @@ class AppState extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_avatarPrefKey, url);
     } catch (_) {}
+    apiClient.syncUserAvatar(_userEmail, url);
     return true;
   }
 
@@ -1031,7 +1053,7 @@ class AppState extends ChangeNotifier {
     apiClient.settleFriend(friendId);
   }
 
-  void addFriend(String name) {
+  void addFriend(String name, {String avatarUrl = ''}) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
 
@@ -1047,6 +1069,7 @@ class AppState extends ChangeNotifier {
         name: trimmed,
         initials: initials,
         netBalance: 0,
+        avatarUrl: avatarUrl,
       ),
     ];
     notifyListeners();
@@ -1054,6 +1077,9 @@ class AppState extends ChangeNotifier {
     apiClient.addFriend(trimmed).then((ok) {
       if (!ok) _enqueueSync({'type': 'friend', 'name': trimmed});
     });
+    if (avatarUrl.isEmpty) {
+      refreshFriendAvatars();
+    }
   }
 
   Future<void> setFriendAvatar(String friendId, String localFilePath) async {

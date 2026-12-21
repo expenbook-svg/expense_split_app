@@ -422,6 +422,25 @@ app.get('/api/users/check', async (req, res) => {
   return res.json({ available });
 });
 
+app.post('/api/users/avatar', async (req, res) => {
+  const { email, avatarUrl } = req.body ?? {};
+  if (!email || !avatarUrl) {
+    return res.status(400).json({ error: 'email and avatarUrl are required' });
+  }
+  if (pgStore) {
+    await pgStore.updateUserAvatar({ email, avatarUrl });
+  }
+  return res.json({ ok: true });
+});
+
+app.get('/api/users/avatars', async (req, res) => {
+  const raw = String(req.query.names || '');
+  const names = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  if (!pgStore || names.length === 0) return res.json({ avatars: {} });
+  const avatars = await pgStore.getAvatarsByNames(names);
+  return res.json({ avatars });
+});
+
 app.post('/api/goals', async (req, res) => {
   const { title, targetAmount = 1000 } = req.body ?? {};
   const trimmed = String(title || '').trim();

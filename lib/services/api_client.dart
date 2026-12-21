@@ -258,7 +258,8 @@ class ApiClient {
   }
 
   /// Searches registered app users by `@username`, name, or email.
-  Future<List<({String name, String username, String email})>> searchUsers(
+  Future<List<({String name, String username, String email, String avatarUrl})>>
+      searchUsers(
     String query,
   ) async {
     if (!isConfigured || query.trim().length < 2) return const [];
@@ -274,11 +275,37 @@ class ApiClient {
             name: u['name']?.toString() ?? 'User',
             username: u['username']?.toString() ?? '',
             email: u['email']?.toString() ?? '',
+            avatarUrl: u['avatarUrl']?.toString() ?? '',
           );
         }).toList();
       }
     } catch (_) {}
     return const [];
+  }
+
+  /// Syncs the current user's uploaded profile photo URL to `app_users`.
+  Future<void> syncUserAvatar(String email, String avatarUrl) async {
+    if (!isConfigured || email.trim().isEmpty || avatarUrl.isEmpty) return;
+    await _postOrPatch('POST', '/api/users/avatar', {
+      'email': email.trim(),
+      'avatarUrl': avatarUrl,
+    });
+  }
+
+  /// Fetches latest profile photo URLs for a list of friend names.
+  Future<Map<String, String>> fetchAvatarsByNames(List<String> names) async {
+    if (!isConfigured || names.isEmpty) return const {};
+    try {
+      final uri = Uri.parse('$_baseUrl/api/users/avatars')
+          .replace(queryParameters: {'names': names.join(',')});
+      final res = await _client.get(uri).timeout(const Duration(seconds: 5));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        final raw = decoded['avatars'] as Map<String, dynamic>? ?? const {};
+        return raw.map((k, v) => MapEntry(k.toLowerCase(), v.toString()));
+      }
+    } catch (_) {}
+    return const {};
   }
 
   /// Checks whether [username] is available in real time.

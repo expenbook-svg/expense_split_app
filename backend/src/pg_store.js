@@ -77,6 +77,7 @@ export class PgStore {
       ALTER TABLE expenses ADD COLUMN IF NOT EXISTS group_name TEXT NOT NULL DEFAULT '';
       ALTER TABLE split_groups ADD COLUMN IF NOT EXISTS member_ids JSONB NOT NULL DEFAULT '[]'::jsonb;
       ALTER TABLE split_groups ADD COLUMN IF NOT EXISTS admin_name TEXT NOT NULL DEFAULT 'You';
+      ALTER TABLE app_users ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '';
     `);
 
     const { rows: profileRows } = await this.pool.query('SELECT id FROM profiles LIMIT 1');
@@ -320,7 +321,7 @@ export class PgStore {
     if (!q) return [];
     const like = `%${q}%`;
     const res = await this.pool.query(
-      `SELECT id, name, username, email
+      `SELECT id, name, username, email, avatar_url AS "avatarUrl"
        FROM app_users
        WHERE username ILIKE $1 OR name ILIKE $1 OR email ILIKE $1
        ORDER BY username ASC
@@ -328,6 +329,32 @@ export class PgStore {
       [like],
     );
     return res.rows;
+  }
+
+  async updateUserAvatar({ email, avatarUrl }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !avatarUrl) return;
+    await this.pool.query(
+      `UPDATE app_users SET avatar_url = $1 WHERE email = $2`,
+      [avatarUrl, cleanEmail],
+    );
+  }
+
+  async getAvatarsByNames(names) {
+    if (!Array.isArray(names) || names.length === 0) return {};
+    const lowerNames = names.map((n) => String(n).trim().toLowerCase()).filter(Boolean);
+    if (lowerNames.length === 0) return {};
+    const res = await this.pool.query(
+      `SELECT LOWER(name) AS key, avatar_url AS "avatarUrl"
+       FROM app_users
+       WHERE avatar_url <> '' AND LOWER(name) = ANY($1::text[])`,
+      [lowerNames],
+    );
+    const map = {};
+    for (const r of res.rows) {
+      map[r.key] = r.avatarUrl;
+    }
+    return map;
   }
 
   async isUsernameAvailable(username, email) {
