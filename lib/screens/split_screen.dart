@@ -747,22 +747,26 @@ class _GroupDetailScreen extends StatelessWidget {
       builder: (context, _) {
         final palette = VelocePalette.of(context);
         final sym = appState.currencySymbol;
+        final currentGroup = appState.groups.firstWhere(
+          (g) => g.id == group.id,
+          orElse: () => group,
+        );
         final members = appState.friends
-            .where((f) => group.memberIds.contains(f.id))
+            .where((f) => currentGroup.memberIds.contains(f.id))
             .toList();
         final groupExpenses = appState.expenses.where((e) {
           if (!e.isSplit) return false;
-          if (group.memberIds.isEmpty) return false;
-          return e.splitFriendIds.every(group.memberIds.contains);
+          if (currentGroup.memberIds.isEmpty) return false;
+          return e.splitFriendIds.every(currentGroup.memberIds.contains);
         }).toList();
 
         return Scaffold(
           appBar: AppBar(
             title: Column(
               children: [
-                Text(group.name),
+                Text(currentGroup.name),
                 Text(
-                  '${group.memberCount} members · Admin: ${group.adminName}',
+                  '${currentGroup.memberCount} members · Admin: ${currentGroup.adminName}',
                   style: TextStyle(
                     fontSize: 11,
                     color: palette.primaryText,
@@ -774,8 +778,37 @@ class _GroupDetailScreen extends StatelessWidget {
             actions: [
               IconButton(
                 tooltip: 'Invite to group',
-                onPressed: () => appState.shareInvite(group.name),
+                onPressed: () => appState.shareInvite(currentGroup.name),
                 icon: const Icon(Icons.share_rounded),
+              ),
+              IconButton(
+                tooltip: 'Delete group',
+                onPressed: () async {
+                  final confirmed = await showVeloceDialog<bool>(
+                    context: context,
+                    builder: (ctx) => VeloceDialog(
+                      icon: Icons.delete_outline_rounded,
+                      accentColor: VeloceColors.coral,
+                      title: 'Delete ${currentGroup.name}?',
+                      subtitle: 'Removes this group from Split Bills',
+                      content: Text(
+                        'Your individual friend balances and past transactions will remain intact.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: VelocePalette.of(ctx).onSurfaceVariant,
+                        ),
+                      ),
+                      cancelLabel: 'Cancel',
+                      confirmLabel: 'Delete',
+                      onConfirm: () => Navigator.of(ctx).pop(true),
+                    ),
+                  );
+                  if (confirmed == true && context.mounted) {
+                    appState.deleteGroup(currentGroup.id);
+                    Navigator.of(context).pop();
+                  }
+                },
+                icon: const Icon(Icons.delete_outline_rounded),
               ),
             ],
           ),
@@ -823,6 +856,26 @@ class _GroupDetailScreen extends StatelessWidget {
                                   ),
                                 ),
                                 label: Text(m.name),
+                                deleteIcon: const Icon(
+                                  Icons.close_rounded,
+                                  size: 15,
+                                ),
+                                onDeleted: () {
+                                  if (members.length <= 1) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Group needs at least 1 friend — delete the group instead',
+                                        ),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  appState.removeMemberFromGroup(
+                                    currentGroup.id,
+                                    m.id,
+                                  );
+                                },
                                 backgroundColor: palette.surfaceLow,
                                 side: BorderSide.none,
                                 shape: const StadiumBorder(),

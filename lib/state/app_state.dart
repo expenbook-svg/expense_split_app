@@ -1023,6 +1023,25 @@ class AppState extends ChangeNotifier {
     });
   }
 
+  void removeMemberFromGroup(String groupId, String friendId) {
+    _groups = _groups.map((g) {
+      if (g.id != groupId) return g;
+      final updatedIds = g.memberIds.where((id) => id != friendId).toList();
+      return g.copyWith(
+        memberIds: List.unmodifiable(updatedIds),
+        memberCount: updatedIds.length + 1,
+      );
+    }).toList();
+    notifyListeners();
+    _saveLocalData();
+  }
+
+  void deleteGroup(String groupId) {
+    _groups = _groups.where((g) => g.id != groupId).toList();
+    notifyListeners();
+    _saveLocalData();
+  }
+
   void addGoal(String title, double targetAmount) {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return;
