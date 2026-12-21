@@ -8,7 +8,7 @@
         android:shortcutLongLabel="@string/shortcut_add_expense">
         <intent
             android:action="com.example.expense_split_app.ACTION_ADD_EXPENSE"
-            android:targetPackage="com.example.expense_split_app"
+            android:targetPackage="com.expenbook.expense_split_app"
             android:targetClass="com.example.expense_split_app.MainActivity" />
     </shortcut>
 
@@ -20,7 +20,7 @@
         android:shortcutLongLabel="@string/shortcut_split_bill">
         <intent
             android:action="com.example.expense_split_app.ACTION_SPLIT_BILL"
-            android:targetPackage="com.example.expense_split_app"
+            android:targetPackage="com.expenbook.expense_split_app"
             android:targetClass="com.example.expense_split_app.MainActivity" />
     </shortcut>
 
@@ -32,7 +32,7 @@
         android:shortcutLongLabel="@string/shortcut_scan_receipt">
         <intent
             android:action="com.example.expense_split_app.ACTION_SCAN_RECEIPT"
-            android:targetPackage="com.example.expense_split_app"
+            android:targetPackage="com.expenbook.expense_split_app"
             android:targetClass="com.example.expense_split_app.MainActivity" />
     </shortcut>
 
@@ -44,7 +44,7 @@
         android:shortcutLongLabel="@string/shortcut_ai_coach">
         <intent
             android:action="com.example.expense_split_app.ACTION_AI_COACH"
-            android:targetPackage="com.example.expense_split_app"
+            android:targetPackage="com.expenbook.expense_split_app"
             android:targetClass="com.example.expense_split_app.MainActivity" />
     </shortcut>
 </shortcuts>

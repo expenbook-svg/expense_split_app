@@ -11,9 +11,14 @@ class FirebaseAuthService {
 
   FirebaseAuth? get _auth => isFirebaseReady ? FirebaseAuth.instance : null;
 
+  static const String _webServerClientId =
+      '1008034474381-897gffj5dv6l9kapnojlgknu8ro2luf5.apps.googleusercontent.com';
+
   Future<void> _ensureGoogleInitialized() async {
     if (_googleInitialized || kIsWeb) return;
-    await GoogleSignIn.instance.initialize();
+    await GoogleSignIn.instance.initialize(
+      serverClientId: _webServerClientId,
+    );
     _googleInitialized = true;
   }
 

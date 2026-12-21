@@ -12,7 +12,12 @@
           "package_name": "com.example.expense_split_app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "1008034474381-897gffj5dv6l9kapnojlgknu8ro2luf5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBIocP8UnvQZClHkJ0WVy1AKHYVaItTrZo"
@@ -20,7 +25,49 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1008034474381-897gffj5dv6l9kapnojlgknu8ro2luf5.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1008034474381:android:2ce05d06ce72180a2875c4",
+        "android_client_info": {
+          "package_name": "com.expenbook.expense_split_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1008034474381-7hs8f01fjnu9hbn44ottf8ui85od80r6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.expenbook.expense_split_app",
+            "certificate_hash": "b201c6d0d71eae743500afe30dc200931830c63e"
+          }
+        },
+        {
+          "client_id": "1008034474381-897gffj5dv6l9kapnojlgknu8ro2luf5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBIocP8UnvQZClHkJ0WVy1AKHYVaItTrZo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1008034474381-897gffj5dv6l9kapnojlgknu8ro2luf5.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
