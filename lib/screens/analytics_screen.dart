@@ -18,8 +18,6 @@ class AnalyticsScreen extends StatefulWidget {
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
   int _selectedPeriod = 1; // 0: Week, 1: Month, 2: Quarter, 3: Year
 
-  static const _periods = ['Week', 'Month', 'Quarter', 'Year'];
-
   List<Expense> _expensesForPeriod(List<Expense> all) {
     final now = DateTime.now();
     final days = switch (_selectedPeriod) {
@@ -35,6 +33,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   @override
   Widget build(BuildContext context) {
     final sym = widget.appState.currencySymbol;
+    final strings = widget.appState.strings;
+    final periods = strings.periods;
     final bottomClearance = MediaQuery.viewPaddingOf(context).bottom + 132;
     final filtered = _expensesForPeriod(widget.appState.expenses);
     final total = filtered.fold<double>(0.0, (sum, e) => sum + e.myShare);
@@ -98,7 +98,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           borderRadius: 999,
           backgroundColor: VelocePalette.of(context).surfaceLow,
           child: Row(
-            children: List.generate(_periods.length, (i) {
+            children: List.generate(periods.length, (i) {
               final selected = i == _selectedPeriod;
               return Expanded(
                 child: GestureDetector(
@@ -114,7 +114,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     ),
                     child: Center(
                       child: Text(
-                        _periods[i],
+                        periods[i],
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -171,7 +171,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       ),
                     ),
                     icon: const Icon(Icons.pie_chart_outline_rounded, size: 16),
-                    label: const Text('Budgets'),
+                    label: Text(strings.budgetsShort),
                     style: TextButton.styleFrom(
                       foregroundColor: VelocePalette.of(context).primaryText,
                       backgroundColor: VelocePalette.of(context).surfaceHigh,
@@ -197,7 +197,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Total Spent',
+                            strings.totalSpentLabel,
                             style: TextStyle(
                               fontSize: 12,
                               color: VelocePalette.of(context).onSurfaceVariant,
@@ -222,7 +222,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               if (breakdown.isEmpty)
                 Center(
                   child: Text(
-                    'Add expenses to see your category breakdown.',
+                    strings.addExpensesBreakdown,
                     style: TextStyle(
                       fontSize: 13,
                       color: VelocePalette.of(context).onSurfaceVariant,

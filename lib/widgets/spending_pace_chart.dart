@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import '../l10n/app_strings.dart';
 import '../models/expense.dart';
 import '../theme/veloce_theme.dart';
 import 'glass_card.dart';
@@ -12,12 +13,14 @@ class SpendingPaceCard extends StatefulWidget {
     required this.monthlyCap,
     required this.currencySymbol,
     this.title = 'Spending Pace',
+    this.strings,
   });
 
   final List<Expense> expenses;
   final double monthlyCap;
   final String currencySymbol;
   final String title;
+  final AppStrings? strings;
 
   @override
   State<SpendingPaceCard> createState() => _SpendingPaceCardState();
@@ -98,6 +101,7 @@ class _SpendingPaceCardState extends State<SpendingPaceCard> {
         ? ((totalInWindow / windowBudget) * 100).round()
         : 0;
 
+    final strings = widget.strings ?? AppStrings.of('en');
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       borderRadius: 22,
@@ -132,7 +136,7 @@ class _SpendingPaceCardState extends State<SpendingPaceCard> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        isOverPace ? 'High Pace' : 'On Track',
+                        isOverPace ? strings.highPace : strings.onTrack,
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
@@ -206,7 +210,7 @@ class _SpendingPaceCardState extends State<SpendingPaceCard> {
                 child: Text(
                   _scrubIndex != null
                       ? '${_shortDate(activePoint.day)} · +${formatCurrency(activePoint.daily, symbol: sym)}'
-                      : '$pacePct% of ${_windowDays}d target',
+                      : strings.ofWindowTarget(_windowDays, pacePct),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -269,7 +273,7 @@ class _SpendingPaceCardState extends State<SpendingPaceCard> {
                 style: TextStyle(fontSize: 11, color: palette.onSurfaceVariant),
               ),
               Text(
-                'Today',
+                strings.todayLabel,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,

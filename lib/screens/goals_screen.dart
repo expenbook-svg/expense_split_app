@@ -152,7 +152,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
           children: [
             Expanded(
               child: Text(
-                'Savings Buckets',
+                widget.appState.strings.savingsBuckets,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -165,8 +165,8 @@ class _GoalsScreenState extends State<GoalsScreen> {
             const SizedBox(width: 8),
             Text(
               _buckets.isEmpty
-                  ? '0 active'
-                  : '${_buckets.length} active · Tap +${sym}50',
+                  ? widget.appState.strings.activeBuckets(0)
+                  : '${widget.appState.strings.activeBuckets(_buckets.length)} · +${sym}50',
               style: TextStyle(
                 fontSize: 12,
                 color: VelocePalette.of(context).onSurfaceVariant,
@@ -189,7 +189,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'No savings goals yet',
+                  widget.appState.strings.noGoalsYet,
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -198,7 +198,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Tap New Goal to start tracking a savings target.',
+                  widget.appState.strings.noGoalsSubtitle,
                   style: TextStyle(
                     fontSize: 12,
                     color: VelocePalette.of(context).onSurfaceVariant,

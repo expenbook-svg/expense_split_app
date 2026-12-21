@@ -502,7 +502,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                       ),
                       Text(
-                        'Daily Budget',
+                        strings.dailyBudget,
                         style: TextStyle(
                           fontSize: 12,
                           color: palette.onSurfaceVariant,
@@ -520,7 +520,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      '${appState.daysLeftInMonth} days left',
+                      strings.daysLeft(appState.daysLeftInMonth),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -594,6 +594,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           monthlyCap: appState.monthlyCap,
           currencySymbol: sym,
           title: strings.spendingPace,
+          strings: strings,
         ),
         const SizedBox(height: 14),
 
@@ -721,7 +722,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Text(
-                  'No expenses yet. Tap + to get started.',
+                  strings.noExpensesYet,
                   style: TextStyle(color: palette.onSurfaceVariant),
                 ),
               ),

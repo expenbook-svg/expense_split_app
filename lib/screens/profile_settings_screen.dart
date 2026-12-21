@@ -275,7 +275,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  'Health Score ${appState.healthScore}/100',
+                                  '${strings.healthScoreLabel} ${appState.healthScore}/100',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
@@ -315,8 +315,8 @@ class ProfileSettingsScreen extends StatelessWidget {
                             title: Text(strings.darkMode),
                             subtitle: Text(
                               appState.isDarkMode
-                                  ? 'Veloce Dark'
-                                  : 'Veloce Light',
+                                  ? strings.veloceDark
+                                  : strings.veloceLight,
                               style: const TextStyle(fontSize: 12),
                             ),
                             value: appState.isDarkMode,
@@ -414,7 +414,9 @@ class ProfileSettingsScreen extends StatelessWidget {
                                   style: TextStyle(fontSize: 12),
                                 ),
                                 trailing: Text(
-                                  enabled ? 'Enabled' : 'Enable',
+                                  enabled
+                                      ? strings.enabledLabel
+                                      : strings.enableLabel,
                                   style: TextStyle(
                                     fontWeight: FontWeight.w700,
                                     color: enabled

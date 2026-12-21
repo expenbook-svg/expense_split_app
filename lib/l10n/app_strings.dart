@@ -48,6 +48,21 @@ class AppStrings {
   String get greeting => _pick('Good morning,', 'सुप्रभात,', 'Buenos días,', 'Bonjour,');
   String get safeToSpend => _pick('Safe-to-Spend', 'खर्च करने के लिए सुरक्षित', 'Disponible hoy', 'Reste à dépenser');
   String get dailyBudget => _pick('Daily Budget', 'दैनिक बजट', 'Presupuesto diario', 'Budget quotidien');
+  String daysLeft(int count) => _pick(
+        '$count days left',
+        '$count दिन शेष',
+        '$count días restantes',
+        '$count jours restants',
+      );
+  String get onTrack => _pick('On Track', 'सही गति', 'En camino', 'Sur la bonne voie');
+  String get highPace => _pick('High Pace', 'तेज़ गति', 'Ritmo alto', 'Rythme élevé');
+  String ofWindowTarget(int days, int pct) => _pick(
+        '$pct% of ${days}d target',
+        '${days}d लक्ष्य का $pct%',
+        '$pct% del objetivo ${days}d',
+        '$pct% de l\'objectif ${days}j',
+      );
+  String get todayLabel => _pick('Today', 'आज', 'Hoy', 'Aujourd\'hui');
   String get leftToday => _pick('left today', 'आज शेष', 'restante hoy', 'restant aujourd\'hui');
   String get remainingBalance => _pick('Remaining Balance', 'शेष राशि', 'Saldo restante', 'Solde restant');
   String get monthlyCap => _pick('Monthly Cap', 'मासिक सीमा', 'Límite mensual', 'Plafond mensuel');
@@ -72,16 +87,42 @@ class AppStrings {
   String get totalSpentLabel => _pick('Total Spent', 'कुल खर्च', 'Total gastado', 'Total dépensé');
   String get categoryBreakdown => _pick('Category Breakdown', 'श्रेणी विभाजन', 'Desglose por categoría', 'Répartition par catégorie');
   String get dailySpending => _pick('Daily Spending', 'दैनिक खर्च', 'Gasto diario', 'Dépenses quotidiennes');
+  List<String> get periods => [
+        _pick('Week', 'सप्ताह', 'Semana', 'Semaine'),
+        _pick('Month', 'माह', 'Mes', 'Mois'),
+        _pick('Quarter', 'तिमाही', 'Trimestre', 'Trimestre'),
+        _pick('Year', 'वर्ष', 'Año', 'Année'),
+      ];
+  String get budgetsShort => _pick('Budgets', 'बजट', 'Presupuestos', 'Budgets');
+  String get addExpensesBreakdown => _pick(
+        'Add expenses to see your category breakdown.',
+        'श्रेणी विभाजन देखने के लिए खर्च जोड़ें।',
+        'Añade gastos para ver el desglose.',
+        'Ajoutez des dépenses pour voir la répartition.',
+      );
 
   // Goals
   String get goalsTitle => _pick('Goals & Challenges', 'लक्ष्य और चुनौतियाँ', 'Metas y retos', 'Objectifs et défis');
   String get totalSaved => _pick('Total Saved', 'कुल बचत', 'Total ahorrado', 'Total épargné');
   String get newGoal => _pick('New Goal', 'नया लक्ष्य', 'Nueva meta', 'Nouvel objectif');
+  String get savingsBuckets => _pick('Savings Buckets', 'बचत बकेट', 'Botes de ahorro', 'Cagnottes');
+  String activeBuckets(int count) => _pick(
+        '$count active',
+        '$count सक्रिय',
+        '$count activas',
+        '$count actifs',
+      );
   String get noGoalsYet => _pick(
-        'No savings goals yet. Create one to start tracking.',
-        'अभी कोई बचत लक्ष्य नहीं है। ट्रैक करने के लिए एक बनाएं।',
-        'Aún no hay metas. Crea una para empezar.',
-        'Aucun objectif. Créez-en un pour commencer.',
+        'No savings goals yet',
+        'अभी कोई बचत लक्ष्य नहीं है',
+        'Aún no hay metas de ahorro',
+        'Aucun objectif d\'épargne',
+      );
+  String get noGoalsSubtitle => _pick(
+        'Tap New Goal to start tracking a savings target.',
+        'बचत लक्ष्य ट्रैक करने के लिए नया लक्ष्य दबाएं।',
+        'Toca Nueva meta para empezar.',
+        'Appuyez sur Nouvel objectif pour commencer.',
       );
 
   // Profile & Settings
@@ -99,11 +140,18 @@ class AppStrings {
   String get signOut => _pick('Sign Out', 'साइन आउट', 'Cerrar sesión', 'Se déconnecter');
 
   // Split & Budgets & Coach & Add Expense
-  String get splitBillsTitle => _pick('Split Bills', 'बिल विभाजन', 'Dividir gastos', 'Partage des frais');
+  String get splitBillsTitle => _pick('Split Bills & Groups', 'बिल विभाजन और समूह', 'Dividir gastos y grupos', 'Partage et groupes');
+  String get newSplit => _pick('New Split', 'नया विभाजन', 'Nuevo reparto', 'Nouveau partage');
   String get owedToYou => _pick('Owed to you', 'आपको मिलने वाला', 'Te deben', 'On vous doit');
   String get youOwe => _pick('You owe', 'आप पर बकाया', 'Debes', 'Vous devez');
   String get friendsLabel => _pick('Friends', 'दोस्त', 'Amigos', 'Amis');
+  String get addFriend => _pick('Add Friend', 'दोस्त जोड़ें', 'Añadir amigo', 'Ajouter un ami');
   String get groupsLabel => _pick('Groups', 'समूह', 'Grupos', 'Groupes');
+  String get healthScoreLabel => _pick('Health Score', 'हेल्थ स्कोर', 'Salud financiera', 'Score santé');
+  String get veloceDark => _pick('Veloce Dark', 'वेलोस डार्क', 'Veloce Oscuro', 'Veloce Sombre');
+  String get veloceLight => _pick('Veloce Light', 'वेलोस लाइट', 'Veloce Claro', 'Veloce Clair');
+  String get enabledLabel => _pick('Enabled', 'सक्षम', 'Activado', 'Activé');
+  String get enableLabel => _pick('Enable', 'सक्षम करें', 'Activar', 'Activer');
   String get aiCoachTitle => _pick('AI Spending Coach', 'AI खर्च कोच', 'Coach financiero IA', 'Coach dépenses IA');
   String get manualLabel => _pick('Manual', 'मैनुअल', 'Manual', 'Manuel');
   String get scanLabel => _pick('Scan', 'स्कैन', 'Escanear', 'Scanner');

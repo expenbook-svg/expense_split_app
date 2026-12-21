@@ -125,7 +125,7 @@ class SplitScreen extends StatelessWidget {
                 startWithSplit: true,
               ),
               icon: Icon(Icons.group_add_rounded, size: 18),
-              label: Text('New Split'),
+              label: Text(appState.strings.newSplit),
               style: FilledButton.styleFrom(
                 backgroundColor: VeloceColors.electricMint,
                 foregroundColor: VeloceColors.onPrimaryContainer,
@@ -189,7 +189,7 @@ class SplitScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'You Owe',
+                        appState.strings.youOwe,
                         style: TextStyle(
                           fontSize: 12,
                           color: VelocePalette.of(context).onSurfaceVariant,
@@ -226,7 +226,7 @@ class SplitScreen extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Friends',
+              appState.strings.friendsLabel,
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
@@ -236,7 +236,7 @@ class SplitScreen extends StatelessWidget {
             TextButton.icon(
               onPressed: () => _showAddFriendDialog(context),
               icon: Icon(Icons.person_add_alt_1_rounded, size: 16),
-              label: Text('Add Friend'),
+              label: Text(appState.strings.addFriend),
               style: TextButton.styleFrom(
                 foregroundColor: VelocePalette.of(context).primaryText,
               ),
