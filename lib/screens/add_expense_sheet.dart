@@ -328,6 +328,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   @override
   Widget build(BuildContext context) {
     final sym = widget.appState.currencySymbol;
+    final strings = widget.appState.strings;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final friends = widget.appState.friends;
     final splitCount = _splitEnabled ? _selectedFriendIds.length + 1 : 1;
@@ -360,19 +361,19 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                         children: [
                           _ModePill(
                             icon: Icons.edit_rounded,
-                            label: 'Manual',
+                            label: strings.manualLabel,
                             selected: _entryMode == 0,
                             onTap: () => setState(() => _entryMode = 0),
                           ),
                           _ModePill(
                             icon: Icons.photo_camera_rounded,
-                            label: 'Scan',
+                            label: strings.scanLabel,
                             selected: _entryMode == 1,
                             onTap: () => _captureReceipt(ImageSource.camera),
                           ),
                           _ModePill(
                             icon: Icons.mic_rounded,
-                            label: 'Voice',
+                            label: strings.voiceLabel,
                             selected: _entryMode == 2,
                             onTap: _toggleVoiceEntry,
                           ),
@@ -575,8 +576,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                             const SizedBox(width: 8),
                             Text(
                               _splitEnabled && _selectedFriendIds.isNotEmpty
-                                  ? 'Split · $splitCount ways'
-                                  : 'Split Bill',
+                                  ? '${strings.splitBill} · $splitCount ways'
+                                  : strings.splitBill,
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -650,8 +651,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 ),
                 child: Text(
                   _parsedAmount > 0
-                      ? 'Save ${formatCurrency(_parsedAmount, symbol: sym)} Expense'
-                      : 'Enter an amount',
+                      ? '${strings.saveExpense} (${formatCurrency(_parsedAmount, symbol: sym)})'
+                      : strings.saveExpense,
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,

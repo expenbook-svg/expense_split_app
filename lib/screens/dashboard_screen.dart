@@ -3,6 +3,7 @@ import '../l10n/app_strings.dart';
 import '../state/app_state.dart';
 import '../theme/veloce_theme.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/managed_dialog.dart';
 import '../widgets/spending_pace_chart.dart';
 import 'activity_screen.dart';
 import 'add_expense_sheet.dart';
@@ -73,17 +74,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final appState = widget.appState;
     final palette = VelocePalette.of(context);
     final items = appState.healthScoreBreakdown;
-    showDialog<void>(
+    showVeloceDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: palette.surface,
-        title: Text('Health Score · ${appState.healthScore}/100'),
+      builder: (context) => VeloceDialog(
+        icon: Icons.verified_rounded,
+        title: 'Health Score · ${appState.healthScore}/100',
+        subtitle: 'Calculated from your setup & spending habits',
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: items
               .map(
-                (item) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
+                (item) => Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceLow,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   child: Row(
                     children: [
                       Icon(
@@ -101,6 +111,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           item.label,
                           style: TextStyle(
                             fontSize: 13,
+                            fontWeight: FontWeight.w500,
                             color: palette.onSurface,
                           ),
                         ),
@@ -121,16 +132,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               )
               .toList(),
         ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            style: FilledButton.styleFrom(
-              backgroundColor: VeloceColors.electricMint,
-              foregroundColor: VeloceColors.onPrimaryContainer,
-            ),
-            child: const Text('Done'),
-          ),
-        ],
+        confirmLabel: 'Done',
+        onConfirm: () => Navigator.of(context).pop(),
       ),
     );
   }
@@ -590,6 +593,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           expenses: appState.expenses,
           monthlyCap: appState.monthlyCap,
           currencySymbol: sym,
+          title: strings.spendingPace,
         ),
         const SizedBox(height: 14),
 

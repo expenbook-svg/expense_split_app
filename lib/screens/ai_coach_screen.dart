@@ -46,35 +46,26 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
 
   Future<void> _configureApiKey() async {
     final controller = TextEditingController(text: _coachService.activeApiKey);
-    final saved = await showDialog<String>(
+    final saved = await showVeloceDialog<String>(
       context: context,
       builder: (context) => ManagedDialog(
         controllers: [controller],
-        builder: (context) => AlertDialog(
-          backgroundColor: VelocePalette.of(context).surface,
-          title: const Text('Gemini API Key'),
+        builder: (context) => VeloceDialog(
+          icon: Icons.auto_awesome_rounded,
+          title: 'Gemini API Key',
+          subtitle: 'Power live AI spending insights',
           content: TextField(
             controller: controller,
             obscureText: true,
             decoration: const InputDecoration(
               hintText: 'Paste your Gemini API key',
+              prefixIcon: Icon(Icons.key_rounded, size: 18),
             ),
             autofocus: true,
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(controller.text),
-              style: FilledButton.styleFrom(
-                backgroundColor: VeloceColors.electricMint,
-                foregroundColor: VeloceColors.onPrimaryContainer,
-              ),
-              child: const Text('Save'),
-            ),
-          ],
+          cancelLabel: 'Cancel',
+          confirmLabel: 'Save',
+          onConfirm: () => Navigator.of(context).pop(controller.text),
         ),
       ),
     );
@@ -171,7 +162,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
       appBar: AppBar(
         title: Column(
           children: [
-            Text('Veloce AI Coach'),
+            Text(widget.appState.strings.aiCoachTitle),
             Text(
               _coachService.hasApiKey ? 'Gemini Live' : 'Online · Local Mode',
               style: TextStyle(

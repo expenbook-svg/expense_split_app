@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/upi_capture_service.dart';
 import '../state/app_state.dart';
 import '../theme/veloce_theme.dart';
+import '../widgets/managed_dialog.dart';
 import 'add_expense_sheet.dart';
 import 'ai_coach_screen.dart';
 import 'analytics_screen.dart';
@@ -100,31 +101,26 @@ class _HomeShellState extends State<HomeShell> {
     if (!mounted || enabled != false) return;
 
     widget.appState.markUpiAccessPrompted();
-    await showDialog<void>(
+    await showVeloceDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: VelocePalette.of(context).surface,
-        title: const Text('Enable Auto-Capture UPI?'),
-        content: const Text(
+      builder: (context) => VeloceDialog(
+        icon: Icons.bolt_rounded,
+        title: 'Enable Auto-Capture UPI?',
+        subtitle: 'Hands-free expense logging',
+        content: Text(
           'Grant Notification Access once so Expense & Split can automatically capture payments from PhonePe, GPay, and Paytm.',
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.45,
+            color: VelocePalette.of(context).onSurfaceVariant,
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Not Now'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              _upiCapture.openNotificationAccessSettings();
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: VeloceColors.electricMint,
-              foregroundColor: VeloceColors.onPrimaryContainer,
-            ),
-            child: const Text('Enable'),
-          ),
-        ],
+        cancelLabel: 'Not Now',
+        confirmLabel: 'Enable',
+        onConfirm: () {
+          Navigator.of(context).pop();
+          _upiCapture.openNotificationAccessSettings();
+        },
       ),
     );
   }
@@ -201,7 +197,7 @@ class _HomeShellState extends State<HomeShell> {
                           Expanded(
                             child: _NavPillItem(
                               icon: Icons.home_rounded,
-                              label: 'Home',
+                              label: widget.appState.strings.navHome,
                               selected: _currentIndex == 0,
                               onTap: () => _setTab(0),
                             ),
@@ -209,7 +205,7 @@ class _HomeShellState extends State<HomeShell> {
                           Expanded(
                             child: _NavPillItem(
                               icon: Icons.bar_chart_rounded,
-                              label: 'Analytics',
+                              label: widget.appState.strings.navAnalytics,
                               selected: _currentIndex == 1,
                               onTap: () => _setTab(1),
                             ),
@@ -217,7 +213,7 @@ class _HomeShellState extends State<HomeShell> {
                           Expanded(
                             child: _NavPillItem(
                               icon: Icons.savings_rounded,
-                              label: 'Goals',
+                              label: widget.appState.strings.navGoals,
                               selected: _currentIndex == 2,
                               onTap: () => _setTab(2),
                             ),

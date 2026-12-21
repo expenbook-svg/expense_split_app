@@ -63,7 +63,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           children: [
             Expanded(
               child: Text(
-                'Analytics & Cash-Flow',
+                widget.appState.strings.analyticsTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -146,7 +146,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Total Spent',
+                        widget.appState.strings.totalSpentLabel,
                         style: TextStyle(
                           fontSize: 12,
                           color: VelocePalette.of(context).onSurfaceVariant,

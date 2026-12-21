@@ -22,24 +22,27 @@ class _GoalsScreenState extends State<GoalsScreen> {
   Future<void> _addBucketDialog() async {
     final nameController = TextEditingController();
     final targetController = TextEditingController(text: '1000');
-    final result = await showDialog<({String name, double target})>(
+    final result = await showVeloceDialog<({String name, double target})>(
       context: context,
       builder: (context) => ManagedDialog(
         controllers: [nameController, targetController],
-        builder: (context) => AlertDialog(
-          backgroundColor: VelocePalette.of(context).surface,
-          title: const Text('New Savings Goal'),
+        builder: (context) => VeloceDialog(
+          icon: Icons.savings_rounded,
+          title: 'New Savings Goal',
+          subtitle: 'Track progress toward a target',
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nameController,
                 textCapitalization: TextCapitalization.words,
-                decoration:
-                    const InputDecoration(hintText: 'Goal name (e.g. Trip)'),
+                decoration: const InputDecoration(
+                  hintText: 'Goal name (e.g. Trip)',
+                  prefixIcon: Icon(Icons.flag_outlined, size: 18),
+                ),
                 autofocus: true,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 controller: targetController,
                 keyboardType: TextInputType.number,
@@ -50,25 +53,13 @@ class _GoalsScreenState extends State<GoalsScreen> {
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final name = nameController.text.trim();
-                final target =
-                    double.tryParse(targetController.text.trim()) ?? 1000;
-                Navigator.of(context).pop((name: name, target: target));
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: VeloceColors.electricMint,
-                foregroundColor: VeloceColors.onPrimaryContainer,
-              ),
-              child: const Text('Create'),
-            ),
-          ],
+          cancelLabel: 'Cancel',
+          confirmLabel: 'Create',
+          onConfirm: () {
+            final name = nameController.text.trim();
+            final target = double.tryParse(targetController.text.trim()) ?? 1000;
+            Navigator.of(context).pop((name: name, target: target));
+          },
         ),
       ),
     );
@@ -123,7 +114,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Goals & Challenges',
+                    widget.appState.strings.goalsTitle,
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
@@ -131,7 +122,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                     ),
                   ),
                   Text(
-                    'Total saved: ${formatCurrency(_totalSaved, symbol: sym)}',
+                    '${widget.appState.strings.totalSaved}: ${formatCurrency(_totalSaved, symbol: sym)}',
                     style: VeloceTheme.tabularNumber.copyWith(
                       fontSize: 13,
                       color: VelocePalette.of(context).primaryText,
@@ -144,7 +135,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
             FilledButton.icon(
               onPressed: _addBucketDialog,
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('New Goal'),
+              label: Text(widget.appState.strings.newGoal),
               style: FilledButton.styleFrom(
                 backgroundColor: VeloceColors.electricMint,
                 foregroundColor: VeloceColors.onPrimaryContainer,

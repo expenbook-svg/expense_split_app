@@ -36,13 +36,14 @@ class ProfileSettingsScreen extends StatelessWidget {
     final controller = TextEditingController(
       text: appState.monthlyCap.toStringAsFixed(0),
     );
-    final updated = await showDialog<double>(
+    final updated = await showVeloceDialog<double>(
       context: context,
       builder: (context) => ManagedDialog(
         controllers: [controller],
-        builder: (context) => AlertDialog(
-          backgroundColor: VelocePalette.of(context).surface,
-          title: const Text('Monthly Budget Cap'),
+        builder: (context) => VeloceDialog(
+          icon: Icons.account_balance_wallet_rounded,
+          title: 'Monthly Budget Cap',
+          subtitle: 'Used to calculate your daily Safe-to-Spend',
           content: TextField(
             controller: controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -50,21 +51,10 @@ class ProfileSettingsScreen extends StatelessWidget {
                 InputDecoration(prefixText: '${appState.currencySymbol} '),
             autofocus: true,
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () =>
-                  Navigator.of(context).pop(double.tryParse(controller.text)),
-              style: FilledButton.styleFrom(
-                backgroundColor: VeloceColors.electricMint,
-                foregroundColor: VeloceColors.onPrimaryContainer,
-              ),
-              child: const Text('Save'),
-            ),
-          ],
+          cancelLabel: 'Cancel',
+          confirmLabel: 'Save',
+          onConfirm: () =>
+              Navigator.of(context).pop(double.tryParse(controller.text)),
         ),
       ),
     );
@@ -78,32 +68,55 @@ class ProfileSettingsScreen extends StatelessWidget {
       ('USD (\$)', '\$'),
       ('INR (₹)', '₹'),
       ('EUR (€)', '€'),
+      ('GBP (£)', '£'),
     ];
-    final chosen = await showDialog<String>(
+    final chosen = await showVeloceDialog<String>(
       context: context,
-      builder: (context) => SimpleDialog(
-        backgroundColor: VelocePalette.of(context).surface,
-        title: const Text('Primary Currency'),
-        children: options
-            .map(
-              (opt) => SimpleDialogOption(
-                onPressed: () => Navigator.of(context).pop(opt.$2),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(opt.$1),
-                    if (appState.currencySymbol == opt.$2)
-                      Icon(
-                        Icons.check_rounded,
-                        color: VelocePalette.of(context).primaryText,
-                        size: 18,
+      builder: (context) {
+        final palette = VelocePalette.of(context);
+        return VeloceDialog(
+          icon: Icons.currency_exchange_rounded,
+          title: 'Primary Currency',
+          subtitle: 'Applies across all balances & charts',
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: options.map((opt) {
+              final selected = appState.currencySymbol == opt.$2;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: selected
+                      ? VeloceColors.electricMint.withValues(alpha: 0.14)
+                      : palette.surfaceLow,
+                  borderRadius: BorderRadius.circular(14),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    title: Text(
+                      opt.$1,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: palette.onSurface,
                       ),
-                  ],
+                    ),
+                    trailing: selected
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            color: palette.primaryText,
+                            size: 20,
+                          )
+                        : null,
+                    onTap: () => Navigator.of(context).pop(opt.$2),
+                  ),
                 ),
-              ),
-            )
-            .toList(),
-      ),
+              );
+            }).toList(),
+          ),
+          cancelLabel: 'Close',
+        );
+      },
     );
     if (chosen != null) {
       appState.updateCurrencySymbol(chosen);
@@ -112,36 +125,47 @@ class ProfileSettingsScreen extends StatelessWidget {
 
   void _showSummary(BuildContext context) {
     final sym = appState.currencySymbol;
-    showDialog<void>(
+    final palette = VelocePalette.of(context);
+    showVeloceDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: VelocePalette.of(context).surface,
-        title: const Text('Monthly Summary'),
+      builder: (context) => VeloceDialog(
+        icon: Icons.summarize_rounded,
+        title: 'Monthly Summary',
+        subtitle: 'Live snapshot of your spending & splits',
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Total Spent: ${formatCurrency(appState.totalSpent, symbol: sym)}'),
-            const SizedBox(height: 6),
-            Text('Remaining: ${formatCurrency(appState.remainingBalance, symbol: sym)}'),
-            const SizedBox(height: 6),
-            Text(
-              'Owed to you: ${formatCurrency(appState.totalOwedToYou, showPlus: true, symbol: sym)}',
+            _SummaryRow(
+              label: 'Total Spent',
+              value: formatCurrency(appState.totalSpent, symbol: sym),
+              valueColor: palette.onSurface,
             ),
-            const SizedBox(height: 6),
-            Text('You owe: -${formatCurrency(appState.totalYouOwe, symbol: sym)}'),
+            const SizedBox(height: 8),
+            _SummaryRow(
+              label: 'Remaining',
+              value: formatCurrency(appState.remainingBalance, symbol: sym),
+              valueColor: palette.primaryText,
+            ),
+            const SizedBox(height: 8),
+            _SummaryRow(
+              label: 'Owed to you',
+              value: formatCurrency(
+                appState.totalOwedToYou,
+                showPlus: true,
+                symbol: sym,
+              ),
+              valueColor: palette.primaryText,
+            ),
+            const SizedBox(height: 8),
+            _SummaryRow(
+              label: 'You owe',
+              value: '-${formatCurrency(appState.totalYouOwe, symbol: sym)}',
+              valueColor: palette.secondaryText,
+            ),
           ],
         ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            style: FilledButton.styleFrom(
-              backgroundColor: VeloceColors.electricMint,
-              foregroundColor: VeloceColors.onPrimaryContainer,
-            ),
-            child: const Text('Done'),
-          ),
-        ],
+        confirmLabel: 'Done',
+        onConfirm: () => Navigator.of(context).pop(),
       ),
     );
   }
@@ -152,8 +176,9 @@ class ProfileSettingsScreen extends StatelessWidget {
       listenable: appState,
       builder: (context, _) {
         final palette = VelocePalette.of(context);
+        final strings = appState.strings;
         return Scaffold(
-          appBar: AppBar(title: const Text('Profile & Settings')),
+          appBar: AppBar(title: Text(strings.profileSettings)),
           body: SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -266,7 +291,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                     const SizedBox(height: 22),
 
                     Text(
-                      'Preferences',
+                      strings.preferences,
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
@@ -287,7 +312,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                                   : Icons.light_mode_rounded,
                               color: palette.primaryText,
                             ),
-                            title: const Text('Dark Mode'),
+                            title: Text(strings.darkMode),
                             subtitle: Text(
                               appState.isDarkMode
                                   ? 'Veloce Dark'
@@ -308,7 +333,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                               Icons.account_balance_wallet_outlined,
                               color: palette.primaryText,
                             ),
-                            title: const Text('Monthly Budget Cap'),
+                            title: Text(strings.monthlyBudgetCap),
                             trailing: Text(
                               '${appState.currencySymbol}${appState.monthlyCap.toStringAsFixed(2)}',
                               style: VeloceTheme.tabularNumber.copyWith(
@@ -328,7 +353,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                               Icons.currency_exchange_rounded,
                               color: palette.tertiaryText,
                             ),
-                            title: const Text('Primary Currency'),
+                            title: Text(strings.primaryCurrency),
                             trailing: Text(
                               appState.currencySymbol,
                               style: TextStyle(
@@ -348,7 +373,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                               Icons.notifications_active_outlined,
                               color: palette.secondaryText,
                             ),
-                            title: const Text('Smart Bill Alerts'),
+                            title: Text(strings.smartBillAlerts),
                             value: appState.alertsEnabled,
                             activeTrackColor: VeloceColors.electricMint,
                             onChanged: appState.setAlertsEnabled,
@@ -363,7 +388,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                               Icons.fingerprint_rounded,
                               color: Color(0xFF3A82F6),
                             ),
-                            title: const Text('Biometric Lock'),
+                            title: Text(strings.biometricLock),
                             value: appState.biometricLock,
                             activeTrackColor: VeloceColors.electricMint,
                             onChanged: appState.setBiometricLock,
@@ -383,7 +408,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                                   Icons.bolt_rounded,
                                   color: palette.primaryText,
                                 ),
-                                title: const Text('Auto-Capture UPI'),
+                                title: Text(strings.autoCaptureUpi),
                                 subtitle: const Text(
                                   'PhonePe, GPay, Paytm notifications',
                                   style: TextStyle(fontSize: 12),
@@ -419,7 +444,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                                       Icons.dock_rounded,
                                       color: palette.primaryText,
                                     ),
-                                    title: const Text('Side Floating Shortcut'),
+                                    title: Text(strings.sideFloatingShortcut),
                                     subtitle: const Text(
                                       '4-option popup over other apps',
                                       style: TextStyle(fontSize: 12),
@@ -444,7 +469,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                     FilledButton.tonalIcon(
                       onPressed: () => _showSummary(context),
                       icon: const Icon(Icons.summarize_outlined),
-                      label: const Text('View Monthly Summary'),
+                      label: Text(strings.viewMonthlySummary),
                       style: FilledButton.styleFrom(
                         backgroundColor: palette.surfaceHigh,
                         foregroundColor: palette.onSurface,
@@ -459,7 +484,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                         appState.signOut();
                       },
                       icon: const Icon(Icons.logout_rounded),
-                      label: const Text('Sign Out'),
+                      label: Text(strings.signOut),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: VeloceColors.coral,
                         side: const BorderSide(color: VeloceColors.coral),
@@ -474,6 +499,47 @@ class ProfileSettingsScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = VelocePalette.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: palette.surfaceLow,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(fontSize: 13, color: palette.onSurfaceVariant),
+          ),
+          Text(
+            value,
+            style: VeloceTheme.tabularNumber.copyWith(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: valueColor,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

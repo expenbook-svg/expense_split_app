@@ -11,11 +11,13 @@ class SpendingPaceCard extends StatefulWidget {
     required this.expenses,
     required this.monthlyCap,
     required this.currencySymbol,
+    this.title = 'Spending Pace',
   });
 
   final List<Expense> expenses;
   final double monthlyCap;
   final String currencySymbol;
+  final String title;
 
   @override
   State<SpendingPaceCard> createState() => _SpendingPaceCardState();
@@ -110,7 +112,7 @@ class _SpendingPaceCardState extends State<SpendingPaceCard> {
                   children: [
                     Flexible(
                       child: Text(
-                        'Spending Pace',
+                        widget.title,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 15,

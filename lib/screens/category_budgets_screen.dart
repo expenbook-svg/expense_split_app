@@ -26,51 +26,44 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
   Future<void> _addBudgetDialog() async {
     final nameController = TextEditingController();
     final limitController = TextEditingController(text: '300');
-    final result = await showDialog<({String name, double limit})>(
+    final result = await showVeloceDialog<({String name, double limit})>(
       context: context,
       builder: (context) => ManagedDialog(
         controllers: [nameController, limitController],
-        builder: (context) => AlertDialog(
-          backgroundColor: VelocePalette.of(context).surface,
-          title: const Text('Add Budget Cap'),
+        builder: (context) => VeloceDialog(
+          icon: Icons.pie_chart_rounded,
+          title: 'Add Budget Cap',
+          subtitle: 'Set a monthly spending limit',
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nameController,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(hintText: 'Category name'),
+                decoration: const InputDecoration(
+                  hintText: 'Category name',
+                  prefixIcon: Icon(Icons.category_outlined, size: 18),
+                ),
                 autofocus: true,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 controller: limitController,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   prefixText: '${widget.appState.currencySymbol} ',
+                  labelText: 'Monthly Limit',
                 ),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final name = nameController.text.trim();
-                final limit =
-                    double.tryParse(limitController.text.trim()) ?? 300;
-                Navigator.of(context).pop((name: name, limit: limit));
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: VeloceColors.electricMint,
-                foregroundColor: VeloceColors.onPrimaryContainer,
-              ),
-              child: const Text('Add'),
-            ),
-          ],
+          cancelLabel: 'Cancel',
+          confirmLabel: 'Add',
+          onConfirm: () {
+            final name = nameController.text.trim();
+            final limit = double.tryParse(limitController.text.trim()) ?? 300;
+            Navigator.of(context).pop((name: name, limit: limit));
+          },
         ),
       ),
     );

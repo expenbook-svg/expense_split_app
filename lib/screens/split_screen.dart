@@ -13,33 +13,26 @@ class SplitScreen extends StatelessWidget {
 
   Future<void> _showAddFriendDialog(BuildContext context) async {
     final controller = TextEditingController();
-    final name = await showDialog<String>(
+    final name = await showVeloceDialog<String>(
       context: context,
       builder: (context) => ManagedDialog(
         controllers: [controller],
-        builder: (context) => AlertDialog(
-          backgroundColor: VelocePalette.of(context).surface,
-          title: const Text('Add Friend'),
+        builder: (context) => VeloceDialog(
+          icon: Icons.person_add_rounded,
+          title: 'Add Friend',
+          subtitle: 'Split expenses and track balances',
           content: TextField(
             controller: controller,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(hintText: 'Friend name'),
+            decoration: const InputDecoration(
+              hintText: 'Friend name',
+              prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
+            ),
             autofocus: true,
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(controller.text),
-              style: FilledButton.styleFrom(
-                backgroundColor: VeloceColors.electricMint,
-                foregroundColor: VeloceColors.onPrimaryContainer,
-              ),
-              child: const Text('Add'),
-            ),
-          ],
+          cancelLabel: 'Cancel',
+          confirmLabel: 'Add',
+          onConfirm: () => Navigator.of(context).pop(controller.text),
         ),
       ),
     );
@@ -51,23 +44,27 @@ class SplitScreen extends StatelessWidget {
   Future<void> _showAddGroupDialog(BuildContext context) async {
     final nameController = TextEditingController();
     final membersController = TextEditingController(text: '3');
-    final result = await showDialog<({String name, int members})>(
+    final result = await showVeloceDialog<({String name, int members})>(
       context: context,
       builder: (context) => ManagedDialog(
         controllers: [nameController, membersController],
-        builder: (context) => AlertDialog(
-          backgroundColor: VelocePalette.of(context).surface,
-          title: const Text('New Split Group'),
+        builder: (context) => VeloceDialog(
+          icon: Icons.group_add_rounded,
+          title: 'New Split Group',
+          subtitle: 'Share trips, rent, or dinners',
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nameController,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(hintText: 'Group name'),
+                decoration: const InputDecoration(
+                  hintText: 'Group name',
+                  prefixIcon: Icon(Icons.groups_outlined, size: 18),
+                ),
                 autofocus: true,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 controller: membersController,
                 keyboardType: TextInputType.number,
@@ -78,25 +75,13 @@ class SplitScreen extends StatelessWidget {
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final name = nameController.text.trim();
-                final count =
-                    int.tryParse(membersController.text.trim()) ?? 3;
-                Navigator.of(context).pop((name: name, members: count));
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: VeloceColors.electricMint,
-                foregroundColor: VeloceColors.onPrimaryContainer,
-              ),
-              child: const Text('Create'),
-            ),
-          ],
+          cancelLabel: 'Cancel',
+          confirmLabel: 'Create',
+          onConfirm: () {
+            final name = nameController.text.trim();
+            final count = int.tryParse(membersController.text.trim()) ?? 3;
+            Navigator.of(context).pop((name: name, members: count));
+          },
         ),
       ),
     );
@@ -122,7 +107,7 @@ class SplitScreen extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Split Bills & Groups',
+                appState.strings.splitBillsTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
