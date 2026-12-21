@@ -1,3 +1,5 @@
+import '../models/expense.dart';
+
 /// Lightweight localized labels for the Veloce Finance UI across all screens.
 class AppStrings {
   const AppStrings._(this.lang);
@@ -172,4 +174,13 @@ class AppStrings {
   String get scanLabel => _pick('Scan', 'स्कैन', 'Escanear', 'Scanner');
   String get voiceLabel => _pick('Voice', 'आवाज़', 'Voz', 'Voix');
   String get saveExpense => _pick('Save Expense', 'खर्च सहेजें', 'Guardar gasto', 'Enregistrer');
+
+  String categoryLabel(ExpenseCategory category) => switch (category) {
+        ExpenseCategory.food => _pick('Food & Drink', 'खाना और पेय', 'Comida y bebida', 'Repas et boissons'),
+        ExpenseCategory.groceries => _pick('Groceries', 'किराना', 'Supermercado', 'Courses'),
+        ExpenseCategory.dining => _pick('Dining', 'डाइनिंग', 'Restaurantes', 'Restaurants'),
+        ExpenseCategory.travel => _pick('Travel', 'यात्रा', 'Viajes', 'Transport'),
+        ExpenseCategory.utilities => _pick('Utilities', 'उपयोगिताएँ', 'Servicios', 'Factures'),
+        ExpenseCategory.other => _pick('Other', 'अन्य', 'Otros', 'Autres'),
+      };
 }

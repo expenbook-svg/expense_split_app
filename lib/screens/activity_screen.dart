@@ -213,7 +213,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                       (cat) => Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: _FilterPill(
-                          label: cat.label,
+                          label: strings.categoryLabel(cat),
                           selected: _selectedCategory == cat,
                           onTap: () => setState(() {
                             _selectedCategory =
@@ -262,6 +262,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                       child: ExpenseTile(
                         expense: expense,
                         currencySymbol: widget.appState.currencySymbol,
+                        categoryLabel: strings.categoryLabel(expense.category),
                         onTap: () => _showExpenseDetail(context, expense),
                       ),
                     );

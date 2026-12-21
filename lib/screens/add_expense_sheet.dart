@@ -557,7 +557,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                             ? VeloceColors.onPrimaryContainer
                             : category.color,
                       ),
-                      label: Text(category.label),
+                      label: Text(strings.categoryLabel(category)),
                       selectedColor: VeloceColors.electricMint,
                       backgroundColor: VelocePalette.of(context).surfaceHigh,
                       labelStyle: TextStyle(

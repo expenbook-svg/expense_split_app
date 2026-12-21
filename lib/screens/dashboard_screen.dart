@@ -735,6 +735,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: ExpenseTile(
                 expense: expense,
                 currencySymbol: sym,
+                categoryLabel: strings.categoryLabel(expense.category),
                 onTap: () => _openAllTransactions(context),
               ),
             ),

@@ -47,7 +47,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final breakdown = byCat.entries
         .map(
           (entry) => (
-            entry.key.label,
+            strings.categoryLabel(entry.key),
             total > 0 ? (entry.value / total).clamp(0.0, 1.0) : 0.0,
             entry.key.color,
           ),

@@ -106,11 +106,13 @@ class ExpenseTile extends StatelessWidget {
     super.key,
     required this.expense,
     this.currencySymbol = '\$',
+    this.categoryLabel,
     this.onTap,
   });
 
   final Expense expense;
   final String currencySymbol;
+  final String? categoryLabel;
   final VoidCallback? onTap;
 
   @override
@@ -180,7 +182,7 @@ class ExpenseTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${expense.category.label} · ${formatRelativeDate(expense.date)}',
+                  '${categoryLabel ?? expense.category.label} · ${formatRelativeDate(expense.date)}',
                   style: TextStyle(
                     fontSize: 12,
                     color: palette.onSurfaceVariant,
