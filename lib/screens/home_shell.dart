@@ -171,59 +171,89 @@ class _HomeShellState extends State<HomeShell> {
           floatingActionButtonLocation:
               FloatingActionButtonLocation.centerFloat,
           floatingActionButton: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 432),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                decoration: BoxDecoration(
-                  color: palette.surfaceHigh.withValues(alpha: 0.96),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: palette.outlineVariant.withValues(alpha: 0.45),
+              constraints: const BoxConstraints(maxWidth: 428),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      height: 62,
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: palette.surfaceHigh.withValues(alpha: 0.96),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: palette.outlineVariant.withValues(alpha: 0.45),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(
+                              alpha: palette.isDark ? 0.45 : 0.12,
+                            ),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _NavPillItem(
+                              icon: Icons.home_rounded,
+                              label: 'Home',
+                              selected: _currentIndex == 0,
+                              onTap: () => _setTab(0),
+                            ),
+                          ),
+                          Expanded(
+                            child: _NavPillItem(
+                              icon: Icons.bar_chart_rounded,
+                              label: 'Analytics',
+                              selected: _currentIndex == 1,
+                              onTap: () => _setTab(1),
+                            ),
+                          ),
+                          Expanded(
+                            child: _NavPillItem(
+                              icon: Icons.savings_rounded,
+                              label: 'Goals',
+                              selected: _currentIndex == 2,
+                              onTap: () => _setTab(2),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black
-                          .withValues(alpha: palette.isDark ? 0.45 : 0.14),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: VeloceColors.electricMint.withValues(
+                            alpha: palette.isDark ? 0.30 : 0.25,
+                          ),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _NavPillItem(
-                      icon: Icons.home_rounded,
-                      label: 'Home',
-                      selected: _currentIndex == 0,
-                      onTap: () => _setTab(0),
-                    ),
-                    _NavPillItem(
-                      icon: Icons.bar_chart_rounded,
-                      label: 'Analytics',
-                      selected: _currentIndex == 1,
-                      onTap: () => _setTab(1),
-                    ),
-                    _NavPillItem(
-                      icon: Icons.savings_rounded,
-                      label: 'Goals',
-                      selected: _currentIndex == 2,
-                      onTap: () => _setTab(2),
-                    ),
-                    IconButton.filled(
+                    child: IconButton.filled(
                       tooltip: 'Add Expense',
                       onPressed: () =>
                           showAddExpenseSheet(context, widget.appState),
-                      icon: const Icon(Icons.add_rounded, size: 22),
+                      icon: const Icon(Icons.add_rounded, size: 26),
                       style: IconButton.styleFrom(
                         backgroundColor: VeloceColors.electricMint,
                         foregroundColor: VeloceColors.onPrimaryContainer,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -253,34 +283,36 @@ class _NavPillItem extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(999),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        height: double.infinity,
         decoration: BoxDecoration(
           color: selected
-              ? VeloceColors.electricMint.withValues(alpha: 0.18)
+              ? VeloceColors.electricMint.withValues(
+                  alpha: palette.isDark ? 0.18 : 0.22,
+                )
               : Colors.transparent,
           borderRadius: BorderRadius.circular(999),
         ),
-        child: Row(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               icon,
               size: 20,
-              color: selected
-                  ? palette.primaryText
-                  : palette.onSurfaceVariant,
+              color: selected ? palette.primaryText : palette.onSurfaceVariant,
             ),
-            if (selected) ...[
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: palette.primaryText,
-                ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? palette.primaryText : palette.onSurfaceVariant,
               ),
-            ],
+            ),
           ],
         ),
       ),
