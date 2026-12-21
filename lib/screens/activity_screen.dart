@@ -37,6 +37,23 @@ class _ActivityScreenState extends State<ActivityScreen> {
     }).toList();
   }
 
+  void _deleteWithUndo(Expense expense) {
+    widget.appState.deleteExpense(expense.id);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Deleted "${expense.title}"'),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: 'Undo',
+          textColor: VeloceColors.electricMint,
+          onPressed: () => widget.appState.restoreExpense(expense),
+        ),
+      ),
+    );
+  }
+
   void _showExpenseDetail(BuildContext context, Expense expense) {
     showModalBottomSheet<void>(
       context: context,
@@ -146,11 +163,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: () {
-                    widget.appState.deleteExpense(expense.id);
                     Navigator.of(context).pop();
-                    ScaffoldMessenger.of(this.context).showSnackBar(
-                      const SnackBar(content: Text('Expense deleted')),
-                    );
+                    _deleteWithUndo(expense);
                   },
                   icon: Icon(Icons.delete_outline_rounded),
                   label: Text('Delete Expense'),
@@ -268,8 +282,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           color: Colors.white,
                         ),
                       ),
-                      onDismissed: (_) =>
-                          widget.appState.deleteExpense(expense.id),
+                      onDismissed: (_) => _deleteWithUndo(expense),
                       child: ExpenseTile(
                         expense: expense,
                         currencySymbol: widget.appState.currencySymbol,

@@ -909,6 +909,23 @@ class AppState extends ChangeNotifier {
     apiClient.deleteExpense(id);
   }
 
+  void restoreExpense(Expense expense) {
+    if (_expenses.any((e) => e.id == expense.id)) return;
+    _expenses = [expense, ..._expenses]
+      ..sort((a, b) => b.date.compareTo(a.date));
+    notifyListeners();
+    _saveLocalData();
+    apiClient.createExpense(
+      title: expense.title,
+      amount: expense.amount,
+      category: expense.category,
+      note: expense.note,
+      splitFriendIds: expense.splitFriendIds,
+      paidByMe: expense.paidByMe,
+      receiptUrl: expense.receiptUrl,
+    );
+  }
+
   void settleFriend(String friendId) {
     _friends = _friends
         .map((f) => f.id == friendId ? f.copyWith(netBalance: 0) : f)
