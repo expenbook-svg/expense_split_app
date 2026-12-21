@@ -45,6 +45,7 @@ class AppState extends ChangeNotifier {
   late List<FriendBalance> _friends;
   late List<SplitGroup> _groups;
   List<SavingsGoal> _goals = [];
+  List<Map<String, dynamic>> _pendingSync = [];
   Map<String, double> _categoryLimits = {
     'Dining': 500,
     'Food & Drink': 300,
@@ -208,10 +209,69 @@ class AppState extends ChangeNotifier {
     final ok = await apiClient.checkHealth();
     _backendConnected = ok;
     if (ok) {
+      await _flushPendingSync();
       await syncFromBackend();
     }
     notifyListeners();
     return ok;
+  }
+
+  Future<void> _enqueueSync(Map<String, dynamic> op) async {
+    _pendingSync = [..._pendingSync, op];
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_pendingSyncPrefKey, jsonEncode(_pendingSync));
+    } catch (_) {}
+  }
+
+  Future<void> _flushPendingSync() async {
+    if (_pendingSync.isEmpty) return;
+    final remaining = <Map<String, dynamic>>[];
+    for (final op in _pendingSync) {
+      bool ok = false;
+      switch (op['type']) {
+        case 'expense':
+          final cat = ExpenseCategory.values.firstWhere(
+            (c) => c.name == op['category'],
+            orElse: () => ExpenseCategory.other,
+          );
+          String url = op['receiptUrl']?.toString() ?? '';
+          final localPath = op['localReceiptPath']?.toString() ?? '';
+          if (url.isEmpty && localPath.isNotEmpty) {
+            url = await apiClient.uploadReceipt(localPath);
+          }
+          ok = await apiClient.createExpense(
+            title: op['title']?.toString() ?? 'Expense',
+            amount: (op['amount'] as num?)?.toDouble() ?? 0.0,
+            category: cat,
+            note: op['note']?.toString() ?? '',
+            splitFriendIds: (op['splitFriendIds'] as List<dynamic>?)
+                    ?.map((e) => e.toString())
+                    .toList() ??
+                const [],
+            paidByMe: op['paidByMe'] as bool? ?? true,
+            receiptUrl: url,
+          );
+        case 'friend':
+          ok = await apiClient.addFriend(op['name']?.toString() ?? '');
+        case 'group':
+          ok = await apiClient.addGroup(
+            op['name']?.toString() ?? '',
+            (op['memberCount'] as num?)?.toInt() ?? 2,
+          );
+        case 'goal':
+          ok = await apiClient.addGoal(
+            op['title']?.toString() ?? '',
+            (op['targetAmount'] as num?)?.toDouble() ?? 1000.0,
+          );
+      }
+      if (!ok) remaining.add(op);
+    }
+    _pendingSync = remaining;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_pendingSyncPrefKey, jsonEncode(_pendingSync));
+    } catch (_) {}
   }
 
   Future<void> syncFromBackend() async {
@@ -497,6 +557,7 @@ class AppState extends ChangeNotifier {
   static const _groupsPrefKey = 'veloce_groups_json';
   static const _goalsPrefKey = 'veloce_goals_json';
   static const _categoryLimitsPrefKey = 'veloce_category_limits_json';
+  static const _pendingSyncPrefKey = 'veloce_pending_sync_json';
 
   Future<void> loadPreferences() async {
     try {
@@ -605,6 +666,12 @@ class AppState extends ChangeNotifier {
             targetAmount: (g['targetAmount'] as num?)?.toDouble() ?? 1000.0,
           );
         }).toList();
+      }
+
+      final rawPending = prefs.getString(_pendingSyncPrefKey);
+      if (rawPending != null && rawPending.isNotEmpty) {
+        final list = jsonDecode(rawPending) as List<dynamic>;
+        _pendingSync = list.whereType<Map<String, dynamic>>().toList();
       }
       notifyListeners();
     } catch (_) {
@@ -786,7 +853,7 @@ class AppState extends ChangeNotifier {
         _saveLocalData();
       }
     }
-    await apiClient.createExpense(
+    final ok = await apiClient.createExpense(
       title: expense.title,
       amount: expense.amount,
       category: expense.category,
@@ -795,6 +862,19 @@ class AppState extends ChangeNotifier {
       paidByMe: expense.paidByMe,
       receiptUrl: receiptUrl,
     );
+    if (!ok) {
+      await _enqueueSync({
+        'type': 'expense',
+        'title': expense.title,
+        'amount': expense.amount,
+        'category': expense.category.name,
+        'note': expense.note,
+        'splitFriendIds': expense.splitFriendIds,
+        'paidByMe': expense.paidByMe,
+        'receiptUrl': receiptUrl,
+        'localReceiptPath': localReceiptPath,
+      });
+    }
   }
 
   void deleteExpense(String id) {
@@ -833,7 +913,9 @@ class AppState extends ChangeNotifier {
     ];
     notifyListeners();
     _saveLocalData();
-    apiClient.addFriend(trimmed);
+    apiClient.addFriend(trimmed).then((ok) {
+      if (!ok) _enqueueSync({'type': 'friend', 'name': trimmed});
+    });
   }
 
   void addGroup(String name, int memberCount) {
@@ -854,7 +936,9 @@ class AppState extends ChangeNotifier {
     ];
     notifyListeners();
     _saveLocalData();
-    apiClient.addGroup(trimmed, count);
+    apiClient.addGroup(trimmed, count).then((ok) {
+      if (!ok) _enqueueSync({'type': 'group', 'name': trimmed, 'memberCount': count});
+    });
   }
 
   void addGoal(String title, double targetAmount) {
@@ -872,7 +956,9 @@ class AppState extends ChangeNotifier {
     ];
     notifyListeners();
     _saveLocalData();
-    apiClient.addGoal(trimmed, target);
+    apiClient.addGoal(trimmed, target).then((ok) {
+      if (!ok) _enqueueSync({'type': 'goal', 'title': trimmed, 'targetAmount': target});
+    });
   }
 
   void topUpGoal(String goalId, double amount) {

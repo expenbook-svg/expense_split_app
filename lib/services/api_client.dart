@@ -92,7 +92,7 @@ class ApiClient {
     );
   }
 
-  Future<void> createExpense({
+  Future<bool> createExpense({
     required String title,
     required double amount,
     required ExpenseCategory category,
@@ -100,8 +100,8 @@ class ApiClient {
     required List<String> splitFriendIds,
     required bool paidByMe,
     String receiptUrl = '',
-  }) async {
-    await _postOrPatch('POST', '/api/expenses', {
+  }) {
+    return _postOrPatch('POST', '/api/expenses', {
       'title': title,
       'amount': amount,
       'category': category.name,
@@ -157,37 +157,29 @@ class ApiClient {
     } catch (_) {}
   }
 
-  Future<void> settleFriend(String id) async {
-    await _postOrPatch('POST', '/api/splits/friends/$id/settle', const {});
-  }
+  Future<bool> settleFriend(String id) =>
+      _postOrPatch('POST', '/api/splits/friends/$id/settle', const {});
 
-  Future<void> addFriend(String name) async {
-    await _postOrPatch('POST', '/api/splits/friends', {'name': name});
-  }
+  Future<bool> addFriend(String name) =>
+      _postOrPatch('POST', '/api/splits/friends', {'name': name});
 
-  Future<void> addGroup(String name, int memberCount) async {
-    await _postOrPatch(
-      'POST',
-      '/api/splits/groups',
-      {'name': name, 'memberCount': memberCount},
-    );
-  }
+  Future<bool> addGroup(String name, int memberCount) => _postOrPatch(
+        'POST',
+        '/api/splits/groups',
+        {'name': name, 'memberCount': memberCount},
+      );
 
-  Future<void> addGoal(String title, double targetAmount) async {
-    await _postOrPatch(
-      'POST',
-      '/api/goals',
-      {'title': title, 'targetAmount': targetAmount},
-    );
-  }
+  Future<bool> addGoal(String title, double targetAmount) => _postOrPatch(
+        'POST',
+        '/api/goals',
+        {'title': title, 'targetAmount': targetAmount},
+      );
 
-  Future<void> topUpGoal(String id, double amount) async {
-    await _postOrPatch(
-      'POST',
-      '/api/goals/$id/topup',
-      {'amount': amount},
-    );
-  }
+  Future<bool> topUpGoal(String id, double amount) => _postOrPatch(
+        'POST',
+        '/api/goals/$id/topup',
+        {'amount': amount},
+      );
 
   /// Registers or updates the user's unique `@username` on the backend.
   Future<({String username, bool conflict})> registerUser({
@@ -271,25 +263,26 @@ class ApiClient {
     return null;
   }
 
-  Future<void> _postOrPatch(
+  Future<bool> _postOrPatch(
     String method,
     String path,
     Map<String, dynamic> body,
   ) async {
-    if (!isConfigured) return;
+    if (!isConfigured) return false;
     final uri = Uri.parse('$_baseUrl$path');
     final encoded = jsonEncode(body);
     final headers = {'Content-Type': 'application/json'};
     try {
-      if (method == 'PATCH') {
-        await _client
-            .patch(uri, headers: headers, body: encoded)
-            .timeout(const Duration(seconds: 5));
-      } else {
-        await _client
-            .post(uri, headers: headers, body: encoded)
-            .timeout(const Duration(seconds: 5));
-      }
-    } catch (_) {}
+      final res = method == 'PATCH'
+          ? await _client
+              .patch(uri, headers: headers, body: encoded)
+              .timeout(const Duration(seconds: 8))
+          : await _client
+              .post(uri, headers: headers, body: encoded)
+              .timeout(const Duration(seconds: 8));
+      return res.statusCode >= 200 && res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
   }
 }

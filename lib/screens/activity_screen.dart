@@ -326,7 +326,29 @@ class _ReceiptPreviewCard extends StatelessWidget {
             height: 170,
             width: double.infinity,
             fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            errorBuilder: (_, _, _) => Container(
+              height: 90,
+              padding: const EdgeInsets.all(14),
+              color: VelocePalette.of(context).surfaceHigh,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.cloud_off_rounded,
+                    size: 20,
+                    color: VelocePalette.of(context).onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Receipt saved online — connect to view',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: VelocePalette.of(context).onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           )
         : (!kIsWeb && File(receiptUrl).existsSync()
             ? Image.file(
